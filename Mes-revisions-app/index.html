@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="app-version" content="3.18.45">
+<meta name="app-version" content="3.18.46">
 <title>Mes révisions</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icon-192.png">
@@ -702,7 +702,6 @@ svg.pen{display:block}
 .ne.dk-t .ne-subrow{top:calc(var(--dk-top) + 78px)!important;bottom:auto!important}
 .ne.dk-t .ne-selbar{top:calc(var(--dk-top) + 134px)!important;bottom:auto!important}
 .ne.dk-t .ne-menu.up{top:calc(var(--dk-top) + 76px)!important;bottom:auto!important;max-height:calc(100% - var(--dk-top) - 90px)!important}
-.ne.dk-t #neDbg{top:auto!important;bottom:calc(8px + env(safe-area-inset-bottom,0px))!important}
 .ne-bubble{position:absolute;z-index:30;width:62px;height:62px;border-radius:50%;background:var(--surface);border:1px solid var(--line);box-shadow:0 8px 26px rgba(0,0,0,.45);display:grid;place-items:center;pointer-events:none;transform:translate(-50%,-50%);color:var(--ink);animation:neDkIn .14s ease-out}
 .ne-bubble svg.pen{width:24px;height:44px}
 .ne-bubble>svg{transition:transform .12s}
@@ -809,6 +808,11 @@ svg.pen{display:block}
 .ne-ruler-h{position:absolute;left:88%;top:50%;margin-top:-17px;width:34px;height:34px;border-radius:50%;background:var(--accent);border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.4);pointer-events:auto;cursor:grab;touch-action:none}
 .ne-cfg{position:absolute;inset:0;z-index:30;background:var(--bg);overflow:auto;padding:calc(env(safe-area-inset-top,0px) + 14px) 16px 30px}
 .ne-cfg[hidden]{display:none}
+.ne.dk-t #neDbg{top:auto!important;bottom:calc(8px + env(safe-area-inset-bottom,0px))!important}
+.ne-cfg-row{display:flex;align-items:center;justify-content:space-between;gap:14px;width:100%;margin-top:12px;border:0;border-radius:14px;background:var(--surface);color:var(--ink);padding:12px 14px;font:inherit;text-align:left;cursor:pointer}
+.ne-cfg-row>span:first-child{display:flex;flex-direction:column;gap:4px}
+.ne-cfg-row small{color:var(--muted)}
+.ne-cfg-row .ne-chk{flex:none}
 .ne-cfg-dk{display:grid;grid-template-columns:1fr 1fr;gap:12px;background:var(--surface);border-radius:16px;padding:14px 12px;margin:0 0 12px}
 .ne-dkm{display:flex;flex-direction:column;align-items:center;gap:8px;border:0;background:none;padding:4px;cursor:pointer;color:var(--ink);font:inherit;text-align:center}
 .ne-dkm svg{width:140px;max-width:100%;height:auto;display:block}
@@ -932,7 +936,7 @@ svg.pen{display:block}
 'use strict';
 
 /* ---------- Utilitaires ---------- */
-const APP_VERSION = '3.18.45';
+const APP_VERSION = '3.18.46';
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -5077,6 +5081,7 @@ function inkClick(e){
   else if(a === 'snap'){ z.snap = !z.snap; inkUpdateUI(); inkSavePrefs(); }
   else if(a === 'cfg') inkCfgOpen();
   else if(a === 'dkfloat' || a === 'dkfixed') inkDockMode(a.slice(2));
+  else if(a === 'dbg') inkDbgToggle();
   else if(a === 'cfgdone') inkCfgClose();
   else if(a === 'tblrm' || a === 'tblrp' || a === 'tblcm' || a === 'tblcp'){ const f = a === 'tblrm' || a === 'tblrp' ? 'r' : 'c'; z.tbl[f] = Math.max(1, Math.min(30, z.tbl[f] + (a.slice(-1) === 'p' ? 1 : -1))); inkTblPopFill(); }
   else if(a === 'tblins') inkTblInsert();
@@ -5106,7 +5111,8 @@ function inkCfgHTML(){
     '<div class="ne-cfg-dk" role="radiogroup" aria-label="Barre d\'outils">'+inkDockModeHTML('float', 'Flottante')+inkDockModeHTML('fixed', 'Autocollante au premier plan')+'</div>'+
     '<p class="ne-cfg-hint">Flottante : attrape la barre et glisse-la vers un bord. Autocollante : elle reste fixe en haut.</p>'+
     '<div class="ne-cfg-k"><label for="neK">Effet de la plume (pression et vitesse) : <b id="neKv">'+z.plumeK+' %</b></label><input type="range" id="neK" min="0" max="200" step="10" value="'+z.plumeK+'"><small>Avec l\'Apple Pencil USB-C (sans pression), l\'effet vient de la vitesse, mesurée par rapport à TA vitesse habituelle que l\'appli apprend : plus vite que d\'habitude = trait plus fin. Monte le réglage pour accentuer.</small></div>'+
-    '<div class="ne-cfg-grid">'+INK_PENS.map(p=>cell(p.id, p.label, penSvg(p.base, z.tc[p.id].c, p.ls))).join('')+INK_OTHERS.map(o=>cell(o[0], o[1], inkSvg(o[0]))).join('')+'</div>';
+    '<div class="ne-cfg-grid">'+INK_PENS.map(p=>cell(p.id, p.label, penSvg(p.base, z.tc[p.id].c, p.ls))).join('')+INK_OTHERS.map(o=>cell(o[0], o[1], inkSvg(o[0]))).join('')+'</div>'+
+    '<button type="button" class="ne-cfg-row" role="switch" aria-checked="'+inkDbgOn()+'" data-ne="dbg"><span><b>Bandeau de diagnostic</b><small>Ligne grise avec des informations techniques, utile seulement si l\'appli se bloque.</small></span><span class="ne-chk'+(inkDbgOn() ? ' on' : '')+'"></span></button>';
 }
 function inkCfgOpen(){
   const z = ink, box = document.getElementById('neCfg'); if(!box) return; box.innerHTML = inkCfgHTML(); box.hidden = false;
@@ -5192,6 +5198,14 @@ function inkKey2(e){
 /* ---------- enregistrement et pages ---------- */
 const INK_PERF = [];
 function inkPerf(name, ms){ if(ms < 120) return; INK_PERF.push({ n:name, ms:Math.round(ms), t:Date.now() }); if(INK_PERF.length > 12) INK_PERF.shift(); }
+const INK_DBG_EV = ['pointerdown','pointermove','pointerup','pointercancel','lostpointercapture','touchstart','touchend','touchcancel','gesturestart','gestureend'];
+function inkDbgOn(){ try{ return localStorage.getItem('revisions:nedbg') === '1'; }catch(e){ return false; } }
+function inkDbgStop(z){ clearInterval(z.dbgT); if(z.dbgL) INK_DBG_EV.forEach(t=>window.removeEventListener(t, z.dbgL, true)); z.dbgL = null; if(z.dbg){ z.dbg.box.remove(); z.dbg = null; } }
+function inkDbgToggle(){
+  const z = ink, on = !inkDbgOn(); try{ if(on) localStorage.setItem('revisions:nedbg', '1'); else localStorage.removeItem('revisions:nedbg'); }catch(e){}
+  inkDbgStop(z); if(on) inkDbgStart(z);
+  const b = z.el.querySelector('.ne-cfg-row'); if(b){ b.setAttribute('aria-checked', on); b.querySelector('.ne-chk').classList.toggle('on', on); }
+}
 function inkDbgStart(z){
   const box = document.createElement('div'); box.id = 'neDbg';
   box.style.cssText = 'position:absolute;left:6px;top:' + (z.stage.offsetTop + 4) + 'px;z-index:60;font:10px/1.35 ui-monospace,Menlo,monospace;background:rgba(0,0,0,.62);color:#fff;padding:2px 6px;border-radius:6px;pointer-events:none;max-width:78%;white-space:normal';
@@ -5841,7 +5855,7 @@ async function inkOpen(){
     sbT.addEventListener('pointerup', sbEnd); sbT.addEventListener('pointercancel', sbEnd);
   }
   z.gp = e=>{ e.preventDefault(); }; ['gesturestart','gesturechange','gestureend'].forEach(t=>document.addEventListener(t, z.gp, { passive:false, capture:true }));
-  z.wd = setInterval(inkWatchdog, 700); z.hb = setInterval(inkHeartbeat, 500); inkDbgStart(z);
+  z.wd = setInterval(inkWatchdog, 700); z.hb = setInterval(inkHeartbeat, 500); if(inkDbgOn()) inkDbgStart(z);
   st.addEventListener('pointerdown', inkDown); st.addEventListener('pointermove', inkMove); st.addEventListener('pointerup', inkUp); st.addEventListener('pointercancel', inkUp); st.addEventListener('lostpointercapture', inkUp);
   st.addEventListener('wheel', inkWheel, { passive:false }); st.addEventListener('contextmenu', e=>e.preventDefault());
   ov.addEventListener('contextmenu', e=>{ if(!e.target.closest('textarea,input')) e.preventDefault(); });
