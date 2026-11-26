@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="app-version" content="3.18.42">
+<meta name="app-version" content="3.18.43">
 <title>Mes révisions</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icon-192.png">
@@ -697,6 +697,12 @@ html.ne-open,html.ne-open body{touch-action:none;overscroll-behavior:none}
 svg.pen{display:block}
 .ne-dock{position:absolute;left:50%;bottom:calc(14px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:8;max-width:calc(100% - 16px)}
 .ne-dock[hidden]{display:none}
+.ne-dock,.ne-subrow,.ne-selbar,.ne-menu.up{translate:var(--dkx,0px) var(--dky,0px)}
+.ne.dk-top .ne-subrow,.ne.dk-top .ne-menu.up{translate:var(--dkx,0px) calc(var(--dky,0px) + 92px + 100%)}
+.ne.dk-top .ne-selbar{translate:var(--dkx,0px) calc(var(--dky,0px) + 196px + 100%)}
+.ne.dk-moved .ne-menu.up{max-height:max(160px,var(--dkroom,60vh))}
+.ne-ib.ne-grip{width:28px;border-radius:10px;opacity:.55;cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none}
+.ne-ib.ne-grip:active{cursor:grabbing;opacity:1}
 .ne-dp{padding:6px 12px;gap:4px;height:64px;max-width:100%;box-shadow:0 6px 24px rgba(0,0,0,.35)}
 .ne-tools{display:inline-flex;align-items:flex-end;gap:2px;margin:0 6px;height:52px}
 .ne-tb{width:34px;height:52px;border:0;background:none;padding:0;cursor:pointer;display:flex;align-items:flex-end;justify-content:center;transition:transform .12s;flex:none;color:var(--ink)}
@@ -905,7 +911,7 @@ svg.pen{display:block}
 'use strict';
 
 /* ---------- Utilitaires ---------- */
-const APP_VERSION = '3.18.42';
+const APP_VERSION = '3.18.43';
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -4856,11 +4862,41 @@ function inkSyncSize(){
   w.min = r[0]; w.max = r[1]; w.step = step; w.value = d; wn.min = r[0]; wn.max = r[1]; wn.step = step; wn.value = d;
 }
 
+/* ---------- barre d'outils déplaçable ---------- */
+const INK_DOCK_KEY = 'revisions:nedock';
+function inkDockApply(z){
+  const ov = z && z.el, dk = ov && ov.querySelector('#neDock'); if(!dk || dk.hidden) return;
+  const cur = z.dkCur || { x:0, y:0 }, p = z.dockPos;
+  if(!p && !cur.x && !cur.y){ ov.classList.remove('dk-moved', 'dk-top'); return; }
+  const o = ov.getBoundingClientRect(), r = dk.getBoundingClientRect(); if(!o.width || !r.width) return;
+  const bl = r.left - cur.x, bt = r.top - cur.y, bar = ov.querySelector('.ne-top'), br = bar && bar.getBoundingClientRect();
+  const minTop = br && br.height ? br.bottom + 4 : o.top + 8;
+  const x = p ? clamp(p.x * o.width, Math.min(0, o.left + 6 - bl), Math.max(0, o.right - 6 - bl - r.width)) : 0;
+  const y = p ? clamp(p.y * o.height, Math.min(0, minTop - bt), Math.max(0, o.bottom - 4 - bt - r.height)) : 0;
+  z.dkCur = { x:x, y:y }; ov.style.setProperty('--dkx', x + 'px'); ov.style.setProperty('--dky', y + 'px');
+  const top = bt + y, isTop = top + r.height / 2 < o.top + o.height / 2;
+  ov.style.setProperty('--dkroom', Math.round((isTop ? o.bottom - top - r.height : top - o.top) - 26) + 'px');
+  ov.classList.toggle('dk-moved', !!(x || y)); ov.classList.toggle('dk-top', !!(x || y) && isTop);
+}
+function inkDockInit(z){
+  const g = z.el.querySelector('#neGrip'); if(!g) return;
+  try{ const p = JSON.parse(localStorage.getItem(INK_DOCK_KEY) || 'null'); z.dockPos = p && isFinite(p.x) && isFinite(p.y) ? p : null; }catch(e){ z.dockPos = null; }
+  let d = null, lastTap = 0;
+  g.addEventListener('pointerdown', e=>{ e.preventDefault(); e.stopPropagation(); const c = z.dkCur || { x:0, y:0 }; d = { id:e.pointerId, x0:e.clientX, y0:e.clientY, ox:c.x, oy:c.y, moved:false }; try{ g.setPointerCapture(e.pointerId); }catch(_){} });
+  g.addEventListener('pointermove', e=>{ if(!d || d.id !== e.pointerId) return; e.preventDefault(); e.stopPropagation(); const mx = e.clientX - d.x0, my = e.clientY - d.y0; if(!d.moved){ if(Math.hypot(mx, my) < 6) return; d.moved = true; const pop = document.getElementById('nePop'); if(pop) pop.hidden = true; } const o = z.el.getBoundingClientRect(); z.dockPos = { x:(d.ox + mx) / o.width, y:(d.oy + my) / o.height }; inkDockApply(z); });
+  const end = e=>{ if(!d || d.id !== e.pointerId) return; e.stopPropagation(); const moved = d.moved; d = null;
+    if(moved){ const o = z.el.getBoundingClientRect(), c = z.dkCur; z.dockPos = { x:c.x / o.width, y:c.y / o.height }; try{ localStorage.setItem(INK_DOCK_KEY, JSON.stringify(z.dockPos)); }catch(_){} return; }
+    if(e.type !== 'pointerup') return;
+    if(Date.now() - lastTap < 450){ lastTap = 0; z.dockPos = null; try{ localStorage.removeItem(INK_DOCK_KEY); }catch(_){} inkDockApply(z); } else lastTap = Date.now(); };
+  g.addEventListener('pointerup', end); g.addEventListener('pointercancel', end);
+}
+
 /* ---------- fenêtres flottantes : réglage du stylo, tableau ---------- */
 function inkPopPlace(anchor){
   const z = ink, pop = document.getElementById('nePop'), ne = z.el.getBoundingClientRect(), dk = document.getElementById('neDockPill');
   const dr = dk && z.dockOpen ? dk.getBoundingClientRect() : null, ar = anchor ? anchor.getBoundingClientRect() : (dr || ne);
   pop.style.top = 'auto'; pop.style.bottom = (dr ? ne.bottom - dr.top + 12 : 90) + 'px';
+  if(dr){ const above = dr.top - ne.top - 20, below = ne.bottom - dr.bottom - 20; if(pop.offsetHeight > above && below > above){ pop.style.bottom = 'auto'; pop.style.top = (dr.bottom - ne.top + 12) + 'px'; } }
   const w = pop.offsetWidth || 330; pop.style.left = Math.max(8, Math.min(ne.width - w - 8, ar.left - ne.left + ar.width / 2 - w / 2)) + 'px';
 }
 function inkPenPop(anchor){
@@ -5064,7 +5100,7 @@ function inkUpdateUI(){
   el.querySelector('#neSub').hidden = !(showShapes || showErase || showSel) || !z.dockOpen;
   el.querySelectorAll('[data-shape]').forEach(x=>x.classList.toggle('on', x.dataset.shape === z.shape && showShapes));
   el.querySelectorAll('[data-erase]').forEach(x=>x.classList.toggle('on', x.dataset.erase === z.eraseMode));
-  el.querySelector('#neDock').hidden = !z.dockOpen; el.querySelector('#neDockBtn').classList.toggle('on', z.dockOpen);
+  el.querySelector('#neDock').hidden = !z.dockOpen; el.querySelector('#neDockBtn').classList.toggle('on', z.dockOpen); inkDockApply(z);
   el.querySelector('#neTMenuBtn').classList.toggle('on', z.tool === 'hand' || z.tool === 'shape');
   const on = (id, v)=>{ const x = el.querySelector('#'+id); if(x) x.classList.toggle('on', !!v); };
   on('neMImp', z.improve); on('neImpTop', z.improve); on('neMRef', !!z.ref); on('neMExp', !!z.exp); on('neRecBtn', !!z.rec); if(z.exp) inkExpSync();
@@ -5722,6 +5758,7 @@ async function inkOpen(){
     '<div class="ne-panel ne-audio" id="neAudio" hidden><div class="ne-ch"><b id="neAudioT">Enregistrement</b><button class="btn sm ne-s" data-ne="audioclose" aria-label="Fermer">✕</button></div><audio id="neAudioEl" controls></audio></div>'+
     '<div class="ne-panel ne-ptb" id="nePt" hidden></div><div class="ne-panel ne-calc" id="neCalc" hidden></div><div class="ne-panel ne-pad" id="nePad" hidden></div>'+
     '<div class="ne-dock" id="neDock"><div class="ne-pill ne-dp" id="neDockPill">'+
+      '<button class="ne-ib ne-grip" type="button" id="neGrip" aria-label="Déplacer la barre d\'outils" title="Glisser pour déplacer la barre ; toucher deux fois pour la remettre en bas"><svg viewBox="0 0 12 20" width="12" height="20" fill="currentColor" aria-hidden="true"><circle cx="3" cy="4" r="1.7"/><circle cx="9" cy="4" r="1.7"/><circle cx="3" cy="10" r="1.7"/><circle cx="9" cy="10" r="1.7"/><circle cx="3" cy="16" r="1.7"/><circle cx="9" cy="16" r="1.7"/></svg></button>'+
       '<button class="ne-ib" data-ne="undo" id="neUndo" aria-label="Annuler" title="Annuler">'+inkSvg('undo')+'</button><button class="ne-ib" data-ne="redo" id="neRedo" aria-label="Rétablir" title="Rétablir">'+inkSvg('redo')+'</button>'+
       '<span class="ne-tools" id="neTools"></span>'+
       '<button class="ne-ib" data-ne="mimage" aria-label="Image" title="Image">'+inkSvg('image')+'</button>'+
@@ -5760,11 +5797,11 @@ async function inkOpen(){
   rh.addEventListener('pointerdown', e=>{ e.preventDefault(); e.stopPropagation(); try{ rh.setPointerCapture(e.pointerId); }catch(_){} rh._on = true; });
   rh.addEventListener('pointermove', e=>{ if(!rh._on) return; const q = inkPtDoc(e), R = z.ruler; R.ang = Math.atan2(q.y - R.cy, q.x - R.cx); inkRulerPos(); });
   rh.addEventListener('pointerup', e=>{ rh._on = false; try{ rh.releasePointerCapture(e.pointerId); }catch(_){} });
-  z.onResize = ()=>{ inkResize(); }; window.addEventListener('resize', z.onResize);
-  if(window.ResizeObserver){ z.ro = new ResizeObserver(()=>inkResize()); z.ro.observe(z.stage); }
+  z.onResize = ()=>{ inkResize(); inkDockApply(z); }; window.addEventListener('resize', z.onResize);
+  if(window.ResizeObserver){ z.ro = new ResizeObserver(()=>{ inkResize(); inkDockApply(z); }); z.ro.observe(z.stage); }
   z.onKey = inkKey2; document.addEventListener('keydown', z.onKey);
   z.onHide = ()=>{ if(document.visibilityState === 'hidden'){ try{ inkExpFlush(); }catch(e){} inkSave(); } else { try{ if(IMG.db) IMG.db.close(); }catch(e){} IMG.db = null; if(ink === z){ z.ptrs.clear(); z.gest = null; z.pan = null; z.penDown = false; inkCancelAct(); } } }; document.addEventListener('visibilitychange', z.onHide); window.addEventListener('pagehide', inkSave);
-  inkBuildTools(); inkResize(); await inkLoadDoc(pos0); inkUpdateUI();
+  inkDockInit(z); inkBuildTools(); inkResize(); await inkLoadDoc(pos0); inkUpdateUI();
   try{ const m = JSON.parse(localStorage.getItem('revisions:refby') || '{}') || {}, rid = m[z.item.id]; if(rid && state.items.some(i=>i.id === rid) && ink === z) inkRefOpen(rid); }catch(e){}
 }
 
