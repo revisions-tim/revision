@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="app-version" content="3.18.44">
+<meta name="app-version" content="3.18.45">
 <title>Mes révisions</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icon-192.png">
@@ -697,12 +697,18 @@ html.ne-open,html.ne-open body{touch-action:none;overscroll-behavior:none}
 svg.pen{display:block}
 .ne-dock{position:absolute;left:50%;bottom:calc(14px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:8;max-width:calc(100% - 16px)}
 .ne-dock[hidden]{display:none}
-.ne-dock,.ne-subrow,.ne-selbar,.ne-menu.up{translate:var(--dkx,0px) var(--dky,0px)}
-.ne.dk-top .ne-subrow,.ne.dk-top .ne-menu.up{translate:var(--dkx,0px) calc(var(--dky,0px) + 92px + 100%)}
-.ne.dk-top .ne-selbar{translate:var(--dkx,0px) calc(var(--dky,0px) + 196px + 100%)}
-.ne.dk-moved .ne-menu.up{max-height:max(160px,var(--dkroom,60vh))}
-.ne-ib.ne-grip{width:28px;border-radius:10px;opacity:.55;cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none}
-.ne-ib.ne-grip:active{cursor:grabbing;opacity:1}
+.ne-dp{-webkit-user-select:none;user-select:none;touch-action:none}
+.ne.dk-t .ne-dock{top:var(--dk-top)!important;bottom:auto!important}
+.ne.dk-t .ne-subrow{top:calc(var(--dk-top) + 78px)!important;bottom:auto!important}
+.ne.dk-t .ne-selbar{top:calc(var(--dk-top) + 134px)!important;bottom:auto!important}
+.ne.dk-t .ne-menu.up{top:calc(var(--dk-top) + 76px)!important;bottom:auto!important;max-height:calc(100% - var(--dk-top) - 90px)!important}
+.ne.dk-t #neDbg{top:auto!important;bottom:calc(8px + env(safe-area-inset-bottom,0px))!important}
+.ne-bubble{position:absolute;z-index:30;width:62px;height:62px;border-radius:50%;background:var(--surface);border:1px solid var(--line);box-shadow:0 8px 26px rgba(0,0,0,.45);display:grid;place-items:center;pointer-events:none;transform:translate(-50%,-50%);color:var(--ink);animation:neDkIn .14s ease-out}
+.ne-bubble svg.pen{width:24px;height:44px}
+.ne-bubble>svg{transition:transform .12s}
+.ne.dk-drag .ne-dock,.ne.dk-drag .ne-subrow,.ne.dk-drag .ne-selbar,.ne.dk-drag .ne-pop{opacity:0!important;pointer-events:none!important}
+.ne.dk-in .ne-dp{animation:neDkIn .18s ease-out}
+@keyframes neDkIn{from{scale:.55;opacity:.3}to{scale:1;opacity:1}}
 .ne.dk-side .ne-dp{flex-direction:column;width:64px;height:auto;padding:12px 6px;border-radius:32px;overflow-x:hidden;overflow-y:auto;scrollbar-width:none}
 .ne.dk-side .ne-tools{flex-direction:column;align-items:center;height:auto;margin:6px 0;flex:none}
 .ne.dk-side .ne-tb:not(.ne-ib){width:52px;height:34px;align-items:center}
@@ -711,8 +717,6 @@ svg.pen{display:block}
 .ne.dk-l .ne-tb.on{transform:translateX(6px)}
 .ne.dk-r .ne-tb.on{transform:translateX(-6px)}
 .ne.dk-side .ne-tb.ne-ib.on{transform:none}
-.ne.dk-side .ne-ib.ne-grip{width:44px;height:28px}
-.ne.dk-side .ne-grip svg{transform:rotate(90deg)}
 .ne.dk-side .ne-subrow,.ne.dk-side .ne-selbar,.ne.dk-side .ne-menu.up{left:var(--dks-l)!important;right:var(--dks-r)!important;bottom:auto!important;transform:none!important;translate:none!important}
 .ne.dk-side .ne-subrow{top:var(--dks-t)!important}
 .ne.dk-side .ne-selbar{top:calc(var(--dks-t) + 62px)!important}
@@ -805,6 +809,9 @@ svg.pen{display:block}
 .ne-ruler-h{position:absolute;left:88%;top:50%;margin-top:-17px;width:34px;height:34px;border-radius:50%;background:var(--accent);border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.4);pointer-events:auto;cursor:grab;touch-action:none}
 .ne-cfg{position:absolute;inset:0;z-index:30;background:var(--bg);overflow:auto;padding:calc(env(safe-area-inset-top,0px) + 14px) 16px 30px}
 .ne-cfg[hidden]{display:none}
+.ne-cfg-dk{display:grid;grid-template-columns:1fr 1fr;gap:12px;background:var(--surface);border-radius:16px;padding:14px 12px;margin:0 0 12px}
+.ne-dkm{display:flex;flex-direction:column;align-items:center;gap:8px;border:0;background:none;padding:4px;cursor:pointer;color:var(--ink);font:inherit;text-align:center}
+.ne-dkm svg{width:140px;max-width:100%;height:auto;display:block}
 .ne-cfg-top{display:flex;align-items:center;justify-content:center;position:relative;margin-bottom:8px;min-height:48px}
 .ne-cfg-top b{font-size:20px}
 .ne-done{position:absolute;right:0;top:0;width:48px;height:48px;border-radius:50%;border:0;background:#2f7bf6;color:#fff;font-size:26px;font-weight:700;cursor:pointer;box-shadow:0 3px 10px rgba(47,123,246,.5)}
@@ -925,7 +932,7 @@ svg.pen{display:block}
 'use strict';
 
 /* ---------- Utilitaires ---------- */
-const APP_VERSION = '3.18.44';
+const APP_VERSION = '3.18.45';
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -4878,59 +4885,54 @@ function inkSyncSize(){
 
 /* ---------- barre d'outils déplaçable ---------- */
 const INK_DOCK_KEY = 'revisions:nedock';
+function inkDockSide(z){ return z.dockMode === 'fixed' ? 't' : (z.dockPos && z.dockPos.side) || 'b'; }
 function inkDockApply(z){
   const ov = z && z.el, dk = ov && ov.querySelector('#neDock'); if(!dk || dk.hidden) return;
-  const pill = ov.querySelector('#neDockPill'), p = z.dockPos, bar = ov.querySelector('.ne-top');
+  const pill = ov.querySelector('#neDockPill'), side = inkDockSide(z), vert = side === 'l' || side === 'r', bar = ov.querySelector('.ne-top');
   const o = ov.getBoundingClientRect(); if(!o.width) return;
   const br = bar && bar.getBoundingClientRect(), minTop = br && br.height ? br.bottom + 6 - o.top : 8;
-  if(p && p.side){ /* à la verticale, contre un bord */
-    const left = p.side === 'l';
-    ov.classList.add('dk-side'); ov.classList.toggle('dk-l', left); ov.classList.toggle('dk-r', !left); ov.classList.remove('dk-moved', 'dk-top');
-    z.dkCur = { x:0, y:0 }; ov.style.setProperty('--dkx', '0px'); ov.style.setProperty('--dky', '0px');
-    Object.assign(dk.style, { transform:'none', translate:'none', bottom:'auto', right:'auto', maxWidth:'none' });
+  if(!vert && ov.classList.contains('dk-side')){ ov.classList.remove('dk-side', 'dk-l', 'dk-r'); dk.style.cssText = ''; pill.style.maxHeight = ''; }
+  ov.classList.toggle('dk-t', side === 't'); ov.style.setProperty('--dk-top', minTop + 'px');
+  if(vert){ /* à la verticale, centrée contre un bord */
+    const left = side === 'l';
+    ov.classList.add('dk-side'); ov.classList.toggle('dk-l', left); ov.classList.toggle('dk-r', !left);
+    Object.assign(dk.style, { transform:'none', bottom:'auto', right:'auto', maxWidth:'none' });
     pill.style.maxHeight = Math.max(120, o.height - minTop - 8) + 'px';
     const w = dk.offsetWidth, h = dk.offsetHeight, st = z.stage.getBoundingClientRect();
     const x = left ? Math.max(0, st.left - o.left) + 6 : o.width - w - 22;
-    const y = clamp(p.y * o.height, minTop, Math.max(minTop, o.height - h - 8));
-    dk.style.left = x + 'px'; dk.style.top = y + 'px'; z.dkSideTop = y;
+    const y = minTop + Math.max(0, (o.height - minTop - h - 8) / 2);
+    dk.style.left = x + 'px'; dk.style.top = y + 'px';
     ov.style.setProperty('--dks-l', left ? (x + w + 14) + 'px' : 'auto');
     ov.style.setProperty('--dks-r', left ? 'auto' : (o.width - x + 14) + 'px');
     ov.style.setProperty('--dks-t', clamp(y, minTop, Math.max(minTop, o.height - 190)) + 'px');
     ov.style.setProperty('--dks-mt', minTop + 'px'); ov.style.setProperty('--dks-mh', Math.max(160, o.height - minTop - 8) + 'px');
-    return;
   }
-  if(ov.classList.contains('dk-side')){ ov.classList.remove('dk-side', 'dk-l', 'dk-r'); dk.style.cssText = ''; pill.style.maxHeight = ''; }
-  const cur = z.dkCur || { x:0, y:0 };
-  if(!p && !cur.x && !cur.y){ ov.classList.remove('dk-moved', 'dk-top'); return; }
-  const r = dk.getBoundingClientRect(); if(!r.width) return;
-  const bl = r.left - cur.x, bt = r.top - cur.y;
-  const x = p ? clamp(p.x * o.width, Math.min(0, o.left + 6 - bl), Math.max(0, o.right - 6 - bl - r.width)) : 0;
-  const y = p ? clamp(p.y * o.height, Math.min(0, o.top + minTop - bt), Math.max(0, o.bottom - 4 - bt - r.height)) : 0;
-  z.dkCur = { x:x, y:y }; ov.style.setProperty('--dkx', x + 'px'); ov.style.setProperty('--dky', y + 'px');
-  const top = bt + y, isTop = top + r.height / 2 < o.top + o.height / 2;
-  ov.style.setProperty('--dkroom', Math.round((isTop ? o.bottom - top - r.height : top - o.top) - 26) + 'px');
-  ov.classList.toggle('dk-moved', !!(x || y)); ov.classList.toggle('dk-top', !!(x || y) && isTop);
+  /* si la barre ne tient pas sur l'écran, le doigt doit pouvoir la faire défiler */
+  const scroll = vert ? pill.scrollHeight > pill.clientHeight + 1 : pill.scrollWidth > pill.clientWidth + 1;
+  pill.style.touchAction = scroll ? (vert ? 'pan-y' : 'pan-x') : 'none';
 }
+/* principe « barre flottante » : on attrape la barre, elle devient une bulle, puis s'accroche au bord le plus proche */
 function inkDockInit(z){
-  const g = z.el.querySelector('#neGrip'); if(!g) return;
-  try{ const p = JSON.parse(localStorage.getItem(INK_DOCK_KEY) || 'null'); z.dockPos = p && isFinite(p.y) && (p.side === 'l' || p.side === 'r' || isFinite(p.x)) ? p : null; }catch(e){ z.dockPos = null; }
-  let d = null, lastTap = 0;
-  g.addEventListener('pointerdown', e=>{ e.preventDefault(); e.stopPropagation(); const dk = z.el.querySelector('#neDock'), r = dk.getBoundingClientRect(), side = !!(z.dockPos && z.dockPos.side); d = { id:e.pointerId, x0:e.clientX, y0:e.clientY, gx:side ? 28 : e.clientX - r.left, gy:side ? 32 : e.clientY - r.top, moved:false }; try{ g.setPointerCapture(e.pointerId); }catch(_){} });
-  g.addEventListener('pointermove', e=>{ if(!d || d.id !== e.pointerId) return; e.preventDefault(); e.stopPropagation();
-    if(!d.moved){ if(Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 6) return; d.moved = true; const pop = document.getElementById('nePop'); if(pop) pop.hidden = true; }
-    const o = z.el.getBoundingClientRect(), st = z.stage.getBoundingClientRect(), dk = z.el.querySelector('#neDock');
-    if(e.clientX < st.left + 80 || e.clientX > o.right - 80) z.dockPos = { side:e.clientX < o.left + o.width / 2 ? 'l' : 'r', y:(e.clientY - o.top - 26) / o.height };
-    else {
-      if(z.dockPos && z.dockPos.side){ z.dockPos = null; inkDockApply(z); }
-      const r = dk.getBoundingClientRect(), c = z.dkCur || { x:0, y:0 }, gx = Math.min(d.gx, r.width - 10), gy = Math.min(d.gy, r.height - 10);
-      z.dockPos = { x:(e.clientX - gx - (r.left - c.x)) / o.width, y:(e.clientY - gy - (r.top - c.y)) / o.height };
-    }
-    inkDockApply(z); });
-  const end = e=>{ if(!d || d.id !== e.pointerId) return; e.stopPropagation(); const moved = d.moved; d = null;
-    if(moved){ const o = z.el.getBoundingClientRect(); z.dockPos = z.dockPos && z.dockPos.side ? { side:z.dockPos.side, y:z.dkSideTop / o.height } : { x:z.dkCur.x / o.width, y:z.dkCur.y / o.height }; try{ localStorage.setItem(INK_DOCK_KEY, JSON.stringify(z.dockPos)); }catch(_){} return; }
-    if(e.type !== 'pointerup') return;
-    if(Date.now() - lastTap < 450){ lastTap = 0; z.dockPos = null; try{ localStorage.removeItem(INK_DOCK_KEY); }catch(_){} inkDockApply(z); } else lastTap = Date.now(); };
-  g.addEventListener('pointerup', end); g.addEventListener('pointercancel', end);
+  const pill = z.el.querySelector('#neDockPill'); if(!pill) return;
+  try{ const p = JSON.parse(localStorage.getItem(INK_DOCK_KEY) || 'null'); z.dockPos = p && ['l','r','t'].indexOf(p.side) >= 0 ? { side:p.side } : null; }catch(e){ z.dockPos = null; }
+  try{ z.dockMode = localStorage.getItem(INK_DOCK_KEY + 'mode') === 'fixed' ? 'fixed' : 'float'; }catch(e){ z.dockMode = 'float'; }
+  let d = null, dragEnd = 0;
+  const place = e=>{ const o = z.el.getBoundingClientRect(), x = clamp(e.clientX - o.left, 34, o.width - 34), y = clamp(e.clientY - o.top, 34, o.height - 34); d.b.style.left = x + 'px'; d.b.style.top = y + 'px'; const ic = d.b.firstElementChild; if(ic) ic.style.transform = ic.classList.contains('pen') ? 'rotate(' + (x < o.width * .25 ? 90 : x > o.width * .75 ? -90 : 0) + 'deg)' : ''; };
+  const move = e=>{ if(!d || d.id !== e.pointerId) return;
+    if(!d.b){ if(Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 14) return;
+      const pop = document.getElementById('nePop'); if(pop) pop.hidden = true; z.el.querySelectorAll('.ne-menu.up').forEach(m=>{ m.hidden = true; });
+      d.b = document.createElement('div'); d.b.className = 'ne-bubble'; d.b.innerHTML = inkIconFor(z.tool); z.el.appendChild(d.b); z.el.classList.add('dk-drag'); z.el.classList.remove('dk-in'); }
+    e.preventDefault(); place(e); };
+  const end = e=>{ if(!d || d.id !== e.pointerId) return; const b = d.b; d = null;
+    window.removeEventListener('pointermove', move, true); window.removeEventListener('pointerup', end, true); window.removeEventListener('pointercancel', end, true);
+    if(!b) return; dragEnd = Date.now(); b.remove(); z.el.classList.remove('dk-drag');
+    if(e.type === 'pointerup'){ const o = z.el.getBoundingClientRect(), x = (e.clientX - o.left) / o.width, y = (e.clientY - o.top) / o.height;
+      const side = [['l', x], ['r', 1 - x], ['t', y], ['b', 1 - y]].sort((a, c)=>a[1] - c[1])[0][0];
+      z.dockPos = side === 'b' ? null : { side:side }; try{ if(z.dockPos) localStorage.setItem(INK_DOCK_KEY, JSON.stringify(z.dockPos)); else localStorage.removeItem(INK_DOCK_KEY); }catch(_){} }
+    inkDockApply(z); z.el.classList.add('dk-in'); setTimeout(()=>{ if(z.el) z.el.classList.remove('dk-in'); }, 260); };
+  pill.addEventListener('pointerdown', e=>{ if(e.button > 0 || z.dockMode === 'fixed') return; if(d){ if(d.b) return; end({ pointerId:d.id, type:'pointercancel' }); } d = { id:e.pointerId, x0:e.clientX, y0:e.clientY, b:null };
+    window.addEventListener('pointermove', move, true); window.addEventListener('pointerup', end, true); window.addEventListener('pointercancel', end, true); });
+  pill.addEventListener('click', e=>{ if(Date.now() - dragEnd < 350){ e.preventDefault(); e.stopPropagation(); } }, true);
 }
 
 /* ---------- fenêtres flottantes : réglage du stylo, tableau ---------- */
@@ -4938,7 +4940,7 @@ function inkPopPlace(anchor){
   const z = ink, pop = document.getElementById('nePop'), ne = z.el.getBoundingClientRect(), dk = document.getElementById('neDockPill');
   const dr = dk && z.dockOpen ? dk.getBoundingClientRect() : null, ar = anchor ? anchor.getBoundingClientRect() : (dr || ne);
   pop.style.top = 'auto'; pop.style.bottom = (dr ? ne.bottom - dr.top + 12 : 90) + 'px';
-  if(dr && z.dockPos && z.dockPos.side){ const pw = pop.offsetWidth || 330, ph = pop.offsetHeight; pop.style.bottom = 'auto'; pop.style.left = (z.dockPos.side === 'l' ? dr.right - ne.left + 14 : Math.max(8, dr.left - ne.left - pw - 14)) + 'px'; pop.style.top = clamp(ar.top - ne.top + ar.height / 2 - ph / 2, 76, Math.max(76, ne.height - ph - 8)) + 'px'; return; }
+  if(dr && (inkDockSide(z) === 'l' || inkDockSide(z) === 'r')){ const pw = pop.offsetWidth || 330, ph = pop.offsetHeight; pop.style.bottom = 'auto'; pop.style.left = (inkDockSide(z) === 'l' ? dr.right - ne.left + 14 : Math.max(8, dr.left - ne.left - pw - 14)) + 'px'; pop.style.top = clamp(ar.top - ne.top + ar.height / 2 - ph / 2, 76, Math.max(76, ne.height - ph - 8)) + 'px'; return; }
   if(dr){ const above = dr.top - ne.top - 20, below = ne.bottom - dr.bottom - 20; if(pop.offsetHeight > above && below > above){ pop.style.bottom = 'auto'; pop.style.top = (dr.bottom - ne.top + 12) + 'px'; } }
   const w = pop.offsetWidth || 330; pop.style.left = Math.max(8, Math.min(ne.width - w - 8, ar.left - ne.left + ar.width / 2 - w / 2)) + 'px';
 }
@@ -5074,6 +5076,7 @@ function inkClick(e){
   else if(a === 'finger'){ z.finger = !z.finger; inkUpdateUI(); inkSavePrefs(); }
   else if(a === 'snap'){ z.snap = !z.snap; inkUpdateUI(); inkSavePrefs(); }
   else if(a === 'cfg') inkCfgOpen();
+  else if(a === 'dkfloat' || a === 'dkfixed') inkDockMode(a.slice(2));
   else if(a === 'cfgdone') inkCfgClose();
   else if(a === 'tblrm' || a === 'tblrp' || a === 'tblcm' || a === 'tblcp'){ const f = a === 'tblrm' || a === 'tblrp' ? 'r' : 'c'; z.tbl[f] = Math.max(1, Math.min(30, z.tbl[f] + (a.slice(-1) === 'p' ? 1 : -1))); inkTblPopFill(); }
   else if(a === 'tblins') inkTblInsert();
@@ -5086,10 +5089,22 @@ function inkClick(e){
   else if(a === 'selall'){ z.sel = z.objs.map((o, i)=>i); inkOverlay(); inkUpdateUI(); }
 }
 /* panneau « Paramètres des stylos » */
+function inkDockModeHTML(mode, label){
+  const on = (ink.dockMode || 'float') === mode, bar = (x, y, w, h)=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+(Math.min(w, h) / 2)+'" fill="#26324f"/>';
+  const draw = mode === 'fixed' ? bar(24, 6, 72, 10) : bar(24, 64, 72, 10) + bar(102, 18, 10, 44) + '<circle cx="60" cy="38" r="9" fill="#26324f"/>';
+  return '<button class="ne-dkm" type="button" role="radio" aria-checked="'+on+'" data-ne="dk'+mode+'"><svg viewBox="0 0 120 80" aria-hidden="true"><rect x="1" y="1" width="118" height="78" rx="6" fill="#fff" stroke="#b9b9b9"/>'+draw+'</svg><span>'+label+'</span><span class="ne-chk'+(on ? ' on' : '')+'"></span></button>';
+}
+function inkDockMode(mode){
+  const z = ink; z.dockMode = mode; try{ localStorage.setItem(INK_DOCK_KEY + 'mode', mode); }catch(e){}
+  z.el.querySelectorAll('.ne-dkm').forEach(b=>{ const on = b.dataset.ne === 'dk' + mode; b.setAttribute('aria-checked', on); b.querySelector('.ne-chk').classList.toggle('on', on); });
+  inkDockApply(z);
+}
 function inkCfgHTML(){
   const z = ink, cell = (id, label, ico)=>'<button class="ne-cell" data-cfg="'+id+'"><span class="ne-cell-i">'+ico+'</span><span class="ne-cell-l">'+esc(label)+'</span><span class="ne-chk'+(z.vis.indexOf(id) >= 0 ? ' on' : '')+'" id="chk_'+id+'"></span></button>';
   return '<div class="ne-cfg-top"><b>Paramètres des stylos</b><button class="ne-done" data-ne="cfgdone" aria-label="Terminé">✓</button></div>'+
     '<p class="ne-cfg-hint">Coche les stylos que tu veux voir dans la barre d\'outils.</p>'+
+    '<div class="ne-cfg-dk" role="radiogroup" aria-label="Barre d\'outils">'+inkDockModeHTML('float', 'Flottante')+inkDockModeHTML('fixed', 'Autocollante au premier plan')+'</div>'+
+    '<p class="ne-cfg-hint">Flottante : attrape la barre et glisse-la vers un bord. Autocollante : elle reste fixe en haut.</p>'+
     '<div class="ne-cfg-k"><label for="neK">Effet de la plume (pression et vitesse) : <b id="neKv">'+z.plumeK+' %</b></label><input type="range" id="neK" min="0" max="200" step="10" value="'+z.plumeK+'"><small>Avec l\'Apple Pencil USB-C (sans pression), l\'effet vient de la vitesse, mesurée par rapport à TA vitesse habituelle que l\'appli apprend : plus vite que d\'habitude = trait plus fin. Monte le réglage pour accentuer.</small></div>'+
     '<div class="ne-cfg-grid">'+INK_PENS.map(p=>cell(p.id, p.label, penSvg(p.base, z.tc[p.id].c, p.ls))).join('')+INK_OTHERS.map(o=>cell(o[0], o[1], inkSvg(o[0]))).join('')+'</div>';
 }
@@ -5801,7 +5816,6 @@ async function inkOpen(){
     '<div class="ne-panel ne-audio" id="neAudio" hidden><div class="ne-ch"><b id="neAudioT">Enregistrement</b><button class="btn sm ne-s" data-ne="audioclose" aria-label="Fermer">✕</button></div><audio id="neAudioEl" controls></audio></div>'+
     '<div class="ne-panel ne-ptb" id="nePt" hidden></div><div class="ne-panel ne-calc" id="neCalc" hidden></div><div class="ne-panel ne-pad" id="nePad" hidden></div>'+
     '<div class="ne-dock" id="neDock"><div class="ne-pill ne-dp" id="neDockPill">'+
-      '<button class="ne-ib ne-grip" type="button" id="neGrip" aria-label="Déplacer la barre d\'outils" title="Glisser pour déplacer la barre (vers un bord pour la mettre à la verticale) ; toucher deux fois pour la remettre en bas"><svg viewBox="0 0 12 20" width="12" height="20" fill="currentColor" aria-hidden="true"><circle cx="3" cy="4" r="1.7"/><circle cx="9" cy="4" r="1.7"/><circle cx="3" cy="10" r="1.7"/><circle cx="9" cy="10" r="1.7"/><circle cx="3" cy="16" r="1.7"/><circle cx="9" cy="16" r="1.7"/></svg></button>'+
       '<button class="ne-ib" data-ne="undo" id="neUndo" aria-label="Annuler" title="Annuler">'+inkSvg('undo')+'</button><button class="ne-ib" data-ne="redo" id="neRedo" aria-label="Rétablir" title="Rétablir">'+inkSvg('redo')+'</button>'+
       '<span class="ne-tools" id="neTools"></span>'+
       '<button class="ne-ib" data-ne="mimage" aria-label="Image" title="Image">'+inkSvg('image')+'</button>'+
