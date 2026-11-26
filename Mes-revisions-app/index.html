@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="app-version" content="3.18.43">
+<meta name="app-version" content="3.18.44">
 <title>Mes révisions</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icon-192.png">
@@ -703,6 +703,20 @@ svg.pen{display:block}
 .ne.dk-moved .ne-menu.up{max-height:max(160px,var(--dkroom,60vh))}
 .ne-ib.ne-grip{width:28px;border-radius:10px;opacity:.55;cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none}
 .ne-ib.ne-grip:active{cursor:grabbing;opacity:1}
+.ne.dk-side .ne-dp{flex-direction:column;width:64px;height:auto;padding:12px 6px;border-radius:32px;overflow-x:hidden;overflow-y:auto;scrollbar-width:none}
+.ne.dk-side .ne-tools{flex-direction:column;align-items:center;height:auto;margin:6px 0;flex:none}
+.ne.dk-side .ne-tb:not(.ne-ib){width:52px;height:34px;align-items:center}
+.ne.dk-side .ne-tb:not(.ne-ib) svg.pen{flex:none;transform:rotate(90deg)}
+.ne.dk-r .ne-tb:not(.ne-ib) svg.pen{transform:rotate(-90deg)}
+.ne.dk-l .ne-tb.on{transform:translateX(6px)}
+.ne.dk-r .ne-tb.on{transform:translateX(-6px)}
+.ne.dk-side .ne-tb.ne-ib.on{transform:none}
+.ne.dk-side .ne-ib.ne-grip{width:44px;height:28px}
+.ne.dk-side .ne-grip svg{transform:rotate(90deg)}
+.ne.dk-side .ne-subrow,.ne.dk-side .ne-selbar,.ne.dk-side .ne-menu.up{left:var(--dks-l)!important;right:var(--dks-r)!important;bottom:auto!important;transform:none!important;translate:none!important}
+.ne.dk-side .ne-subrow{top:var(--dks-t)!important}
+.ne.dk-side .ne-selbar{top:calc(var(--dks-t) + 62px)!important}
+.ne.dk-side .ne-menu.up{top:var(--dks-mt)!important;max-height:var(--dks-mh)!important}
 .ne-dp{padding:6px 12px;gap:4px;height:64px;max-width:100%;box-shadow:0 6px 24px rgba(0,0,0,.35)}
 .ne-tools{display:inline-flex;align-items:flex-end;gap:2px;margin:0 6px;height:52px}
 .ne-tb{width:34px;height:52px;border:0;background:none;padding:0;cursor:pointer;display:flex;align-items:flex-end;justify-content:center;transition:transform .12s;flex:none;color:var(--ink)}
@@ -911,7 +925,7 @@ svg.pen{display:block}
 'use strict';
 
 /* ---------- Utilitaires ---------- */
-const APP_VERSION = '3.18.43';
+const APP_VERSION = '3.18.44';
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -4866,13 +4880,32 @@ function inkSyncSize(){
 const INK_DOCK_KEY = 'revisions:nedock';
 function inkDockApply(z){
   const ov = z && z.el, dk = ov && ov.querySelector('#neDock'); if(!dk || dk.hidden) return;
-  const cur = z.dkCur || { x:0, y:0 }, p = z.dockPos;
+  const pill = ov.querySelector('#neDockPill'), p = z.dockPos, bar = ov.querySelector('.ne-top');
+  const o = ov.getBoundingClientRect(); if(!o.width) return;
+  const br = bar && bar.getBoundingClientRect(), minTop = br && br.height ? br.bottom + 6 - o.top : 8;
+  if(p && p.side){ /* à la verticale, contre un bord */
+    const left = p.side === 'l';
+    ov.classList.add('dk-side'); ov.classList.toggle('dk-l', left); ov.classList.toggle('dk-r', !left); ov.classList.remove('dk-moved', 'dk-top');
+    z.dkCur = { x:0, y:0 }; ov.style.setProperty('--dkx', '0px'); ov.style.setProperty('--dky', '0px');
+    Object.assign(dk.style, { transform:'none', translate:'none', bottom:'auto', right:'auto', maxWidth:'none' });
+    pill.style.maxHeight = Math.max(120, o.height - minTop - 8) + 'px';
+    const w = dk.offsetWidth, h = dk.offsetHeight, st = z.stage.getBoundingClientRect();
+    const x = left ? Math.max(0, st.left - o.left) + 6 : o.width - w - 22;
+    const y = clamp(p.y * o.height, minTop, Math.max(minTop, o.height - h - 8));
+    dk.style.left = x + 'px'; dk.style.top = y + 'px'; z.dkSideTop = y;
+    ov.style.setProperty('--dks-l', left ? (x + w + 14) + 'px' : 'auto');
+    ov.style.setProperty('--dks-r', left ? 'auto' : (o.width - x + 14) + 'px');
+    ov.style.setProperty('--dks-t', clamp(y, minTop, Math.max(minTop, o.height - 190)) + 'px');
+    ov.style.setProperty('--dks-mt', minTop + 'px'); ov.style.setProperty('--dks-mh', Math.max(160, o.height - minTop - 8) + 'px');
+    return;
+  }
+  if(ov.classList.contains('dk-side')){ ov.classList.remove('dk-side', 'dk-l', 'dk-r'); dk.style.cssText = ''; pill.style.maxHeight = ''; }
+  const cur = z.dkCur || { x:0, y:0 };
   if(!p && !cur.x && !cur.y){ ov.classList.remove('dk-moved', 'dk-top'); return; }
-  const o = ov.getBoundingClientRect(), r = dk.getBoundingClientRect(); if(!o.width || !r.width) return;
-  const bl = r.left - cur.x, bt = r.top - cur.y, bar = ov.querySelector('.ne-top'), br = bar && bar.getBoundingClientRect();
-  const minTop = br && br.height ? br.bottom + 4 : o.top + 8;
+  const r = dk.getBoundingClientRect(); if(!r.width) return;
+  const bl = r.left - cur.x, bt = r.top - cur.y;
   const x = p ? clamp(p.x * o.width, Math.min(0, o.left + 6 - bl), Math.max(0, o.right - 6 - bl - r.width)) : 0;
-  const y = p ? clamp(p.y * o.height, Math.min(0, minTop - bt), Math.max(0, o.bottom - 4 - bt - r.height)) : 0;
+  const y = p ? clamp(p.y * o.height, Math.min(0, o.top + minTop - bt), Math.max(0, o.bottom - 4 - bt - r.height)) : 0;
   z.dkCur = { x:x, y:y }; ov.style.setProperty('--dkx', x + 'px'); ov.style.setProperty('--dky', y + 'px');
   const top = bt + y, isTop = top + r.height / 2 < o.top + o.height / 2;
   ov.style.setProperty('--dkroom', Math.round((isTop ? o.bottom - top - r.height : top - o.top) - 26) + 'px');
@@ -4880,12 +4913,21 @@ function inkDockApply(z){
 }
 function inkDockInit(z){
   const g = z.el.querySelector('#neGrip'); if(!g) return;
-  try{ const p = JSON.parse(localStorage.getItem(INK_DOCK_KEY) || 'null'); z.dockPos = p && isFinite(p.x) && isFinite(p.y) ? p : null; }catch(e){ z.dockPos = null; }
+  try{ const p = JSON.parse(localStorage.getItem(INK_DOCK_KEY) || 'null'); z.dockPos = p && isFinite(p.y) && (p.side === 'l' || p.side === 'r' || isFinite(p.x)) ? p : null; }catch(e){ z.dockPos = null; }
   let d = null, lastTap = 0;
-  g.addEventListener('pointerdown', e=>{ e.preventDefault(); e.stopPropagation(); const c = z.dkCur || { x:0, y:0 }; d = { id:e.pointerId, x0:e.clientX, y0:e.clientY, ox:c.x, oy:c.y, moved:false }; try{ g.setPointerCapture(e.pointerId); }catch(_){} });
-  g.addEventListener('pointermove', e=>{ if(!d || d.id !== e.pointerId) return; e.preventDefault(); e.stopPropagation(); const mx = e.clientX - d.x0, my = e.clientY - d.y0; if(!d.moved){ if(Math.hypot(mx, my) < 6) return; d.moved = true; const pop = document.getElementById('nePop'); if(pop) pop.hidden = true; } const o = z.el.getBoundingClientRect(); z.dockPos = { x:(d.ox + mx) / o.width, y:(d.oy + my) / o.height }; inkDockApply(z); });
+  g.addEventListener('pointerdown', e=>{ e.preventDefault(); e.stopPropagation(); const dk = z.el.querySelector('#neDock'), r = dk.getBoundingClientRect(), side = !!(z.dockPos && z.dockPos.side); d = { id:e.pointerId, x0:e.clientX, y0:e.clientY, gx:side ? 28 : e.clientX - r.left, gy:side ? 32 : e.clientY - r.top, moved:false }; try{ g.setPointerCapture(e.pointerId); }catch(_){} });
+  g.addEventListener('pointermove', e=>{ if(!d || d.id !== e.pointerId) return; e.preventDefault(); e.stopPropagation();
+    if(!d.moved){ if(Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 6) return; d.moved = true; const pop = document.getElementById('nePop'); if(pop) pop.hidden = true; }
+    const o = z.el.getBoundingClientRect(), st = z.stage.getBoundingClientRect(), dk = z.el.querySelector('#neDock');
+    if(e.clientX < st.left + 80 || e.clientX > o.right - 80) z.dockPos = { side:e.clientX < o.left + o.width / 2 ? 'l' : 'r', y:(e.clientY - o.top - 26) / o.height };
+    else {
+      if(z.dockPos && z.dockPos.side){ z.dockPos = null; inkDockApply(z); }
+      const r = dk.getBoundingClientRect(), c = z.dkCur || { x:0, y:0 }, gx = Math.min(d.gx, r.width - 10), gy = Math.min(d.gy, r.height - 10);
+      z.dockPos = { x:(e.clientX - gx - (r.left - c.x)) / o.width, y:(e.clientY - gy - (r.top - c.y)) / o.height };
+    }
+    inkDockApply(z); });
   const end = e=>{ if(!d || d.id !== e.pointerId) return; e.stopPropagation(); const moved = d.moved; d = null;
-    if(moved){ const o = z.el.getBoundingClientRect(), c = z.dkCur; z.dockPos = { x:c.x / o.width, y:c.y / o.height }; try{ localStorage.setItem(INK_DOCK_KEY, JSON.stringify(z.dockPos)); }catch(_){} return; }
+    if(moved){ const o = z.el.getBoundingClientRect(); z.dockPos = z.dockPos && z.dockPos.side ? { side:z.dockPos.side, y:z.dkSideTop / o.height } : { x:z.dkCur.x / o.width, y:z.dkCur.y / o.height }; try{ localStorage.setItem(INK_DOCK_KEY, JSON.stringify(z.dockPos)); }catch(_){} return; }
     if(e.type !== 'pointerup') return;
     if(Date.now() - lastTap < 450){ lastTap = 0; z.dockPos = null; try{ localStorage.removeItem(INK_DOCK_KEY); }catch(_){} inkDockApply(z); } else lastTap = Date.now(); };
   g.addEventListener('pointerup', end); g.addEventListener('pointercancel', end);
@@ -4896,6 +4938,7 @@ function inkPopPlace(anchor){
   const z = ink, pop = document.getElementById('nePop'), ne = z.el.getBoundingClientRect(), dk = document.getElementById('neDockPill');
   const dr = dk && z.dockOpen ? dk.getBoundingClientRect() : null, ar = anchor ? anchor.getBoundingClientRect() : (dr || ne);
   pop.style.top = 'auto'; pop.style.bottom = (dr ? ne.bottom - dr.top + 12 : 90) + 'px';
+  if(dr && z.dockPos && z.dockPos.side){ const pw = pop.offsetWidth || 330, ph = pop.offsetHeight; pop.style.bottom = 'auto'; pop.style.left = (z.dockPos.side === 'l' ? dr.right - ne.left + 14 : Math.max(8, dr.left - ne.left - pw - 14)) + 'px'; pop.style.top = clamp(ar.top - ne.top + ar.height / 2 - ph / 2, 76, Math.max(76, ne.height - ph - 8)) + 'px'; return; }
   if(dr){ const above = dr.top - ne.top - 20, below = ne.bottom - dr.bottom - 20; if(pop.offsetHeight > above && below > above){ pop.style.bottom = 'auto'; pop.style.top = (dr.bottom - ne.top + 12) + 'px'; } }
   const w = pop.offsetWidth || 330; pop.style.left = Math.max(8, Math.min(ne.width - w - 8, ar.left - ne.left + ar.width / 2 - w / 2)) + 'px';
 }
@@ -5758,7 +5801,7 @@ async function inkOpen(){
     '<div class="ne-panel ne-audio" id="neAudio" hidden><div class="ne-ch"><b id="neAudioT">Enregistrement</b><button class="btn sm ne-s" data-ne="audioclose" aria-label="Fermer">✕</button></div><audio id="neAudioEl" controls></audio></div>'+
     '<div class="ne-panel ne-ptb" id="nePt" hidden></div><div class="ne-panel ne-calc" id="neCalc" hidden></div><div class="ne-panel ne-pad" id="nePad" hidden></div>'+
     '<div class="ne-dock" id="neDock"><div class="ne-pill ne-dp" id="neDockPill">'+
-      '<button class="ne-ib ne-grip" type="button" id="neGrip" aria-label="Déplacer la barre d\'outils" title="Glisser pour déplacer la barre ; toucher deux fois pour la remettre en bas"><svg viewBox="0 0 12 20" width="12" height="20" fill="currentColor" aria-hidden="true"><circle cx="3" cy="4" r="1.7"/><circle cx="9" cy="4" r="1.7"/><circle cx="3" cy="10" r="1.7"/><circle cx="9" cy="10" r="1.7"/><circle cx="3" cy="16" r="1.7"/><circle cx="9" cy="16" r="1.7"/></svg></button>'+
+      '<button class="ne-ib ne-grip" type="button" id="neGrip" aria-label="Déplacer la barre d\'outils" title="Glisser pour déplacer la barre (vers un bord pour la mettre à la verticale) ; toucher deux fois pour la remettre en bas"><svg viewBox="0 0 12 20" width="12" height="20" fill="currentColor" aria-hidden="true"><circle cx="3" cy="4" r="1.7"/><circle cx="9" cy="4" r="1.7"/><circle cx="3" cy="10" r="1.7"/><circle cx="9" cy="10" r="1.7"/><circle cx="3" cy="16" r="1.7"/><circle cx="9" cy="16" r="1.7"/></svg></button>'+
       '<button class="ne-ib" data-ne="undo" id="neUndo" aria-label="Annuler" title="Annuler">'+inkSvg('undo')+'</button><button class="ne-ib" data-ne="redo" id="neRedo" aria-label="Rétablir" title="Rétablir">'+inkSvg('redo')+'</button>'+
       '<span class="ne-tools" id="neTools"></span>'+
       '<button class="ne-ib" data-ne="mimage" aria-label="Image" title="Image">'+inkSvg('image')+'</button>'+
