@@ -588,6 +588,8 @@ html{background:var(--bg)}
 :root[data-theme="dark"] #wall::after{background:#000}
 body.has-wall{background:transparent}
 .home-links{margin:22px 0 0}
+.home-links .btn{margin-bottom:6px}
+a.btn{color:inherit;text-decoration:none}
 .wp-pres{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;margin:0 0 12px}
 .wp-pre{padding:0;border:2px solid var(--line);border-radius:12px;overflow:hidden;cursor:pointer;background:var(--surface);color:var(--ink)}
 .wp-pre:hover{border-color:var(--accent)}
@@ -936,7 +938,7 @@ svg.pen{display:block}
 'use strict';
 
 /* ---------- Utilitaires ---------- */
-const APP_VERSION = '3.18.46';
+const APP_VERSION = '3.18.47';
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -958,6 +960,7 @@ const MARK = size => '<svg width="'+size+'" height="'+size+'" viewBox="74 70 370
   '<path d="M244 140q-92 6-128 64M268 140q92 6 128 64M244 196q-96 8-136 78M268 196Q312 199 338 212M356 232Q386 250 410 286M244 252q-84 8-116 80M268 252q84 8 116 80"/></g>'+
   '<circle cx="347" cy="222" r="44" stroke-width="16" style="stroke:var(--spark)"/></svg>';
 const ICON = {
+  calendar: svg('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>'),
   plus: svg('<path d="M12 5v14M5 12h14"/>'),
   back: svg('<path d="M15 18l-6-6 6-6"/>'),
   trash: svg('<path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/>'),
@@ -6187,6 +6190,8 @@ function openNoteDelete(id){
   openModal('Supprimer cette note ?', '<p>« '+esc(it.title)+' » et tout ce que tu y as écrit seront supprimés. Cette action est définitive.</p>', 'Supprimer', async ()=>{
     try{ await removeItem(id); closeModal(); refreshLibrary(); toast('Note supprimée.'); }catch(e){ modalError('Suppression impossible.'); } });
 }
+/* v3.18.47 : le planning de révisions est une page à part, ouverte depuis l'accueil. */
+const PLANNING_URL = 'https://claude.ai/artifact/LeazuZnY9mSLB6v7wbjNNK';
 function renderHome(){
   prepareOfflineAuto();
   const due = todayDueCards().length, nNotes = state.items.filter(isCours).length, nRev = state.items.filter(i=>!isCours(i)).length;
@@ -6199,7 +6204,7 @@ function renderHome(){
   '<main class="home"><h2 class="home-title">Que veux-tu faire ?</h2><div class="home-grid">'+
     '<button class="home-card notes" data-act="go-notes"><span class="home-ico">'+ICON.edit+'</span><b>Prendre des notes</b><span class="home-sub">Écrire pendant le cours, sur une page blanche ou sur le PDF du cours.</span><small>'+(nNotes ? plural(nNotes,'note') : 'Aucune note pour l\'instant')+'</small></button>'+
     '<button class="home-card rev" data-act="go-rev"><span class="home-ico">'+ICON.book+'</span><b>Réviser</b><span class="home-sub">Quiz, cartes, synthèses, schémas et examens blancs.</span><small>'+(due ? plural(due,'carte')+' à revoir aujourd\'hui' : plural(nRev,'élément'))+'</small></button>'+
-  '</div><p class="home-links"><button class="btn ghost sm" data-act="prep-offline">'+ICON.download+'<span>Préparer le hors ligne</span></button> <button class="btn ghost sm" data-act="wp-open">'+ICON.image+'<span>Fond d\'écran</span></button></p></main><p class="foot">Version '+APP_VERSION+'</p>';
+  '</div><p class="home-links"><button class="btn ghost sm" data-act="prep-offline">'+ICON.download+'<span>Préparer le hors ligne</span></button> <button class="btn ghost sm" data-act="wp-open">'+ICON.image+'<span>Fond d\'écran</span></button> <a class="btn ghost sm" href="'+PLANNING_URL+'" target="_blank" rel="noopener">'+ICON.calendar+'<span>Planning</span></a></p></main><p class="foot">Version '+APP_VERSION+'</p>';
   updatePersistLabel();
 }
 function goFromHome(tab){ state.home = false; setTab(tab); maybeAutoBackup(); }
