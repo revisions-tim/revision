@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="app-version" content="3.18.46">
+<meta name="app-version" content="3.18.48">
 <title>Mes révisions</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icon-192.png">
@@ -938,7 +938,7 @@ svg.pen{display:block}
 'use strict';
 
 /* ---------- Utilitaires ---------- */
-const APP_VERSION = '3.18.47';
+const APP_VERSION = '3.18.48';
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -2857,7 +2857,7 @@ function pickPdfPages(file, opts){
 function pdfPickUpdate(){
   const pk = state.pdfPick; if(!pk) return;
   const n = Object.keys(pk.sel).filter(k=>pk.sel[k]).length, el = $('#pgInfo');
-  if(el) el.textContent = n ? plural(n,'page')+' cochée'+(n>1?'s':'')+(n>40 ? ' : 40 maximum, les premières seront gardées.' : '.') : 'Aucune page cochée.';
+  if(el) el.textContent = n ? plural(n,'page')+' cochée'+(n>1?'s':'')+(n>(pk.max||40) ? ' : '+(pk.max||40)+' maximum, les premières seront gardées.' : '.') : 'Aucune page cochée.';
 }
 function pdfPickAll(on){
   const pk = state.pdfPick; if(!pk) return;
@@ -3896,7 +3896,7 @@ async function fitNotesPage(data){
 }
 function normNotes(o, course){
   const src = Array.isArray(o.pages) ? o.pages : (Array.isArray(o.images) ? o.images : []);
-  if(src.length > 200) throw new Error('Synthèse : 200 pages maximum.');
+  if(src.length > 300) throw new Error('Synthèse : 300 pages maximum.');
   const pages = src.map(p=>cleanImg(typeof p === 'string' ? p : (p && p.image))).filter(Boolean);
   if(!pages.length) throw new Error('Cette synthèse ne contient aucune page (images en data URL).');
   const res = { type:'notes', title: clip(o.title||o.titre||'Synthèse sans titre',120), course: clip(course||o.course||o.cours||'',80), payload:{ pages }, meta:{ count:pages.length } };
@@ -3919,7 +3919,7 @@ async function notesFilesToPages(files){
   const data = [];
   for(const f of files.filter(f=>!isPdfFile(f))){ toast('Image '+(data.length+1)+'…'); data.push(await fitNotesPage(await compressImage(f, NOTES_MAXDIM, 0.85))); }
   for(const f of files.filter(isPdfFile)){
-    const pages = await pickPdfPages(f, { dim:NOTES_MAXDIM, what:'pages de notes', max:200 });
+    const pages = await pickPdfPages(f, { dim:NOTES_MAXDIM, what:'pages de notes', max:300 });
     for(const d of pages) data.push(await fitNotesPage(d));
   }
   return data;
@@ -3934,7 +3934,7 @@ async function submitNotesNew(){
   let data;
   try{ data = await notesFilesToPages(files); }catch(err){ toast(err.message || 'Fichier illisible.'); return; }
   if(!data.length){ toast('Aucune page à importer.'); return; }
-  if(data.length > 200){ data.length = 200; toast('200 pages au maximum par import.'); }
+  if(data.length > 300){ data.length = 300; toast('300 pages au maximum par import.'); }
   try{
     const ids = []; for(const d of data){ const id = uid('i'); await imgPut(id, d); ids.push(id); }
     const cours = state.nnKind === 'cours'; const item = { type:'notes', title, course, payload:{ pages:ids }, meta:{ count:ids.length } }; if(cours) item.kind = 'cours';
@@ -3988,7 +3988,7 @@ async function notesAddPages(files){
   const z = state.notes; if(!z) return;
   let data; try{ data = await notesFilesToPages(Array.from(files)); }catch(err){ toast(err.message || 'Fichier illisible.'); return; }
   if(!data.length){ toast('Aucune page ajoutée.'); return; }
-  const room = 200 - z.item.payload.pages.length; if(data.length > room){ data.length = Math.max(0, room); toast('200 pages au maximum.'); }
+  const room = 300 - z.item.payload.pages.length; if(data.length > room){ data.length = Math.max(0, room); toast('300 pages au maximum.'); }
   const ids = []; for(const d of data){ const id = uid('i'); await imgPut(id, d); ids.push(id); }
   try{
     await updateItem(z.item.id, it=>{ it.payload.pages = it.payload.pages.concat(ids); it.meta = { count: it.payload.pages.length }; return it; });
@@ -5268,8 +5268,8 @@ function inkGo(d){ const z = ink; if(!z) return; const np = Math.max(0, Math.min
 async function inkAddFiles(files){
   const z = ink; if(!z) return; await inkSave();
   let data; try{ data = await notesFilesToPages(files); }catch(err){ toast(err.message || 'Fichier illisible.'); return; }
-  const room = 200 - z.item.payload.pages.length; if(!data.length){ toast('Aucune page ajoutée.'); return; }
-  if(data.length > room){ data.length = Math.max(0, room); toast('200 pages au maximum.'); } if(!data.length) return;
+  const room = 300 - z.item.payload.pages.length; if(!data.length){ toast('Aucune page ajoutée.'); return; }
+  if(data.length > room){ data.length = Math.max(0, room); toast('300 pages au maximum.'); } if(!data.length) return;
   const ids = []; for(const d of data){ const id = uid('i'); await imgPut(id, d); ids.push(id); }
   const at = z.pos + 1;
   try{
@@ -6157,7 +6157,7 @@ async function notesMove(i, d){
 }
 async function notesAddBlank(){
   const z = state.notes; if(!z) return;
-  if(z.item.payload.pages.length >= 200){ toast('200 pages au maximum.'); return; }
+  if(z.item.payload.pages.length >= 300){ toast('300 pages au maximum.'); return; }
   const id = uid('i'); await imgPut(id, blankPageData(false, z.item.payload.tpl));
   try{
     await updateItem(z.item.id, it=>{ it.payload.pages.push(id); it.meta = { count: it.payload.pages.length }; return it; });
