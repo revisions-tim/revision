@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="app-version" content="3.18.48">
+<meta name="app-version" content="3.18.49">
 <title>Mes révisions</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icon-192.png">
@@ -938,7 +938,7 @@ svg.pen{display:block}
 'use strict';
 
 /* ---------- Utilitaires ---------- */
-const APP_VERSION = '3.18.48';
+const APP_VERSION = '3.18.49';
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1621,11 +1621,14 @@ function startTodayCards(){
 function refreshLibrary(){
   if(state.fold && state.fold!=='__none__' && !folderNames().some(n=>n===state.fold)) state.fold = ''; if($('#results')){ renderResults(); renderToday(); updatePersistLabel(); } else renderLibrary(); }
 
+/* v3.18.49 : bouton « Non vérifiés » : seulement les schémas et les cartes dont la case « Vérifié » n'est pas cochée. */
+function isUnchecked(i){ return (i.type==='schema' || i.type==='flashcards') && !i.checked; }
 function renderResults(){
   const all = state.items.filter(i=>!isCours(i) && i.type !== 'synthese');
   const nQ = all.filter(i=>i.type==='quiz').length, nM = all.filter(i=>i.type==='mindmap').length, nF = all.filter(i=>i.type==='flashcards').length, nS = all.filter(i=>i.type==='synthese').length, nSc = all.filter(i=>i.type==='schema').length, nNt = all.filter(i=>i.type==='notes').length;
   const chip = (f,label,n) => '<button class="chip'+(state.filter===f?' on':'')+'" data-act="filter" data-f="'+f+'">'+label+'<span>'+n+'</span></button>';
-  $('#chips').innerHTML = chip('all','Tout',all.length)+chip('quiz','Quiz',nQ)+chip('mindmap','Mindmaps',nM)+chip('flashcards','Cartes à retourner',nF)+(nSc ? chip('schema','Schémas',nSc) : '')+(nNt ? chip('notes','Synthèses',nNt) : '')+folderSelHTML();
+  $('#chips').innerHTML = chip('all','Tout',all.length)+chip('quiz','Quiz',nQ)+chip('mindmap','Mindmaps',nM)+chip('flashcards','Cartes à retourner',nF)+(nSc ? chip('schema','Schémas',nSc) : '')+(nNt ? chip('notes','Synthèses',nNt) : '')+
+    (nF + nSc ? '<button class="chip'+(state.unchk?' on':'')+'" data-act="unchk" aria-pressed="'+(state.unchk?'true':'false')+'">☐ Non vérifiés<span>'+all.filter(isUnchecked).length+'</span></button>' : '')+folderSelHTML();
   const nb = notebookCount();
   $('#tools').innerHTML = state.sel ? selBarHTML() :
     '<button class="btn sm" data-act="folder-new">'+ICON.folder+'<span>Nouveau dossier</span></button>'+
@@ -1650,15 +1653,15 @@ function renderResults(){
     '<div class="row"><button class="btn primary" data-act="add">Ajouter du contenu</button><button class="btn ghost" data-act="sample">Voir un exemple</button></div></div>';
     return;
   }
-  const q = state.q.trim().toLowerCase(), filtered = state.filter !== 'all' || !!q || !!state.fold;
+  const q = state.q.trim().toLowerCase(), filtered = state.filter !== 'all' || !!q || !!state.fold || !!state.unchk;
   const courseOf = i => (i.course||'');
   const foldOk = i => !state.fold || courseOf(i) === (state.fold==='__none__' ? '' : state.fold);
-  const list = all.filter(i => (state.filter==='all' || i.type===state.filter) && foldOk(i) && (!q || searchMatches(i, q)))
+  const list = all.filter(i => (state.filter==='all' || i.type===state.filter) && (!state.unchk || isUnchecked(i)) && foldOk(i) && (!q || searchMatches(i, q)))
                   .sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
   const groups = new Map();
   list.forEach(i=>{ const k = courseOf(i); if(!groups.has(k)) groups.set(k,[]); groups.get(k).push(i); });
   if(!filtered) folderNames().forEach(n=>{ if(!groups.has(n)) groups.set(n,[]); });
-  if(!groups.size){ box.innerHTML = '<p class="none">Aucun résultat.</p>'; return; }
+  if(!groups.size){ box.innerHTML = '<p class="none">'+(state.unchk && !q ? 'Tout est vérifié ici.' : 'Aucun résultat.')+'</p>'; return; }
   const keys = Array.from(groups.keys()).sort((a,b)=> a===''?1 : b===''?-1 : a.localeCompare(b,'fr'));
   box.innerHTML = keys.map(k => {
     const g = groups.get(k);
@@ -1728,7 +1731,7 @@ function cardHTML(it){
 /* ---------- Sélection multiple (suppression en une fois) ---------- */
 function visibleItems(){
   const q = state.q.trim().toLowerCase();
-  return state.items.filter(i => (state.filter==='all' || i.type===state.filter) && (!state.fold || (i.course||'') === (state.fold==='__none__' ? '' : state.fold)) && (!q || searchMatches(i, q)));
+  return state.items.filter(i => (state.filter==='all' || i.type===state.filter) && (!state.unchk || isUnchecked(i)) && (!state.fold || (i.course||'') === (state.fold==='__none__' ? '' : state.fold)) && (!q || searchMatches(i, q)));
 }
 function selIds(){ return state.sel ? Object.keys(state.sel).filter(k=>state.sel[k] && state.items.some(i=>i.id===k)) : []; }
 function selBarHTML(){
@@ -7231,7 +7234,8 @@ document.addEventListener('click', async e=>{
       try{ await navigator.clipboard.writeText(FORMAT_HELP); toast('Consignes copiées.'); }
       catch(err){ const r = document.createRange(); r.selectNodeContents($('#fmtText')); const s = window.getSelection(); s.removeAllRanges(); s.addRange(r); toast('Sélectionné : fais Copier (Cmd + C).'); }
       break; }
-    case 'filter': state.filter = el.dataset.f; renderResults(); break;
+    case 'filter': state.filter = el.dataset.f; if(state.filter==='quiz' || state.filter==='mindmap' || state.filter==='notes') state.unchk = false; renderResults(); break;
+    case 'unchk': state.unchk = !state.unchk; if(state.unchk && state.filter!=='schema' && state.filter!=='flashcards') state.filter = 'all'; renderResults(); break;
     case 'open': openItem(id); break;
     case 'edit': openEdit(id); break;
     case 'move': openMove(id); break;
