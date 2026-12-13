@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="app-version" content="3.18.49">
+<meta name="app-version" content="3.19.0">
 <title>Mes révisions</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icon-192.png">
@@ -106,8 +106,17 @@ h1{font-family:var(--display);font-size:25px;font-weight:600;line-height:1.15;ma
 .fold-btn{padding:2px 5px;margin-left:-5px}
 .fold-ch{display:inline-block;transition:transform .15s;font-size:16px;line-height:1}
 .group.collapsed .fold-ch{transform:rotate(-90deg)}
-.group.collapsed>.grid,.group.collapsed>.none{display:none}
+.group.collapsed>.grid,.group.collapsed>.none,.group.collapsed>.chap{display:none}
 .group.collapsed .group-title{border-bottom-color:transparent;margin-bottom:6px}
+.chap-row{display:flex;gap:7px;flex-wrap:wrap;align-items:center;flex-basis:100%}
+.chap-row>b{font-size:13px;font-weight:500;color:var(--muted);margin-right:3px}
+.chap{margin:0 0 10px}
+.chap-h{display:flex;align-items:center;gap:9px;margin:0;font-family:var(--font);font-size:16px;font-weight:600}
+.chap-t{flex:1;min-width:0;min-height:44px;display:flex;align-items:center;gap:9px;background:none;border:0;border-bottom:1px solid var(--line);padding:8px 2px;font:inherit;color:var(--ink);text-align:left;cursor:pointer}
+.chap-t .count{font-weight:500;font-size:12px;color:var(--muted)}
+.chap-t .fold-ch{display:inline-block;transition:transform .15s}
+.chap.closed .chap-t .fold-ch{transform:rotate(-90deg)}
+.chap>.grid{margin:12px 0 18px}
 .ne-pg.imp{outline:2px solid #e53935;outline-offset:-2px}
 .notes-th.imp{outline:3px solid #e53935}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px}
@@ -938,7 +947,7 @@ svg.pen{display:block}
 'use strict';
 
 /* ---------- Utilitaires ---------- */
-const APP_VERSION = '3.18.49';
+const APP_VERSION = '3.19.0';
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1440,6 +1449,11 @@ function normSynth(o, course){
   return { type:'synthese', title: clip(o.title||o.titre||'Synthèse sans titre',120), course: clip(course||o.course||o.cours||'',80), payload:{sections}, meta:{count:sections.length, points:total} };
 }
 function normalizeItem(o, course){
+  const it = normalizeItemBase(o, course), ch = clip(o && (o.chap || o.chapitre) || '', 60);
+  if(ch) it.chap = ch;
+  return it;
+}
+function normalizeItemBase(o, course){
   if(!o || typeof o !== 'object') throw new Error('Élément inattendu dans le JSON.');
   let type = String(o.type||'').toLowerCase();
   if(!type){ if(Array.isArray(o.questions)) type='quiz'; else if(o.root||o.nodes) type='mindmap'; else if(Array.isArray(o.cards)||Array.isArray(o.flashcards)) type='flashcards'; else if(Array.isArray(o.sections)) type='synthese'; else if(o.image && Array.isArray(o.labels)) type='schema'; }
@@ -1483,6 +1497,7 @@ async function addNewItem(item, course){
 /* Export : les images repassent en data URL pour que le fichier soit autonome. */
 async function exportItem(it){
   const base = { type: it.type, title: it.title, course: it.course || '' };
+  if(it.chap) base.chap = it.chap;
   const inline = async list => {
     const out = [];
     for(const x of list){
@@ -1621,6 +1636,49 @@ function startTodayCards(){
 function refreshLibrary(){
   if(state.fold && state.fold!=='__none__' && !folderNames().some(n=>n===state.fold)) state.fold = ''; if($('#results')){ renderResults(); renderToday(); updatePersistLabel(); } else renderLibrary(); }
 
+/* v3.19.0 : chapitres à l'intérieur d'un dossier (champ « chap »), pour les schémas, les cartes, les quiz et le reste. */
+const CHAP_NONE = '__none__';
+const CHAP_ANAT = ['Ostéologie','Arthrologie','Myologie','Système cardio-vasculaire','Système respiratoire','Système digestif'];
+function chapOf(i){ return i.chap || ''; }
+function chapSort(a, b){
+  if(a === '') return 1; if(b === '') return -1;
+  const x = CHAP_ANAT.indexOf(a), y = CHAP_ANAT.indexOf(b);
+  if(x >= 0 || y >= 0) return (x < 0 ? 99 : x) - (y < 0 ? 99 : y);
+  return a.localeCompare(b, 'fr', { numeric:true });
+}
+function chapNames(list){ return Array.from(new Set(list.map(chapOf))).sort(chapSort); }
+function chapOk(i){ return !state.chap || chapOf(i) === (state.chap === CHAP_NONE ? '' : state.chap); }
+function chapRowHTML(scope, shown){
+  const names = chapNames(scope); if(!names.some(Boolean)) return '';
+  const b = (v, label, n) => '<button class="chip'+((state.chap || '') === v ? ' on' : '')+'" data-act="chap" data-chap="'+esc(v)+'">'+esc(label)+'<span>'+n+'</span></button>';
+  return '<div class="chap-row"><b>Chapitre</b>'+b('', 'Tous', shown.length)+names.map(c=>b(c || CHAP_NONE, c || 'Sans chapitre', shown.filter(i=>chapOf(i) === c).length)).join('')+'</div>';
+}
+function groupBodyHTML(k, g, forceOpen){
+  const names = chapNames(g);
+  if(!names.some(Boolean)) return '<div class="grid">'+g.map(cardHTML).join('')+'</div>';
+  return names.map(c=>{
+    const key = k + ' › ' + c, sub = g.filter(i=>chapOf(i) === c), open = forceOpen || foldIs('co', key);
+    return '<div class="chap'+(open ? '' : ' closed')+'"><h3 class="chap-h"><button class="chap-t" data-act="'+(forceOpen ? 'chap-noop' : 'grp-fold')+'" data-kind="co" data-name="'+esc(key)+'" aria-expanded="'+open+'"><span class="fold-ch" aria-hidden="true">▾</span><span>'+esc(c || 'Sans chapitre')+'</span><span class="count">'+sub.length+'</span></button>'+
+      (state.sel ? '<button class="btn sm ghost" data-act="sel-chapgrp" data-name="'+esc(k)+'" data-chap="'+esc(c)+'">Tout le chapitre</button>' : '')+'</h3>'+
+      (open ? '<div class="grid">'+sub.map(cardHTML).join('')+'</div>' : '')+'</div>';
+  }).join('');
+}
+async function setChap(id, name){ await updateItem(id, x=>{ if(name) x.chap = name; else delete x.chap; return x; }); }
+function openSelChap(){
+  const ids = selIds(); if(!ids.length) return;
+  const its = state.items.filter(i=>ids.indexOf(i.id) >= 0), courses = new Set(its.map(i=>i.course || ''));
+  const names = new Set(state.items.filter(i=>i.chap && courses.has(i.course || '')).map(i=>i.chap));
+  if(Array.from(courses).some(c=>/anat/i.test(c))) CHAP_ANAT.forEach(c=>names.add(c));
+  const list = Array.from(names).sort(chapSort);
+  openModal('Mettre '+plural(ids.length,'élément')+' dans un chapitre',
+    '<label class="lbl" for="mvSel">Chapitre</label><select class="txt" id="mvSel">'+list.map(n=>'<option value="'+esc(n)+'">'+esc(n)+'</option>').join('')+'<option value="">Sans chapitre</option><option value="__new__">＋ Nouveau chapitre…</option></select><div id="mvNewBox" hidden><label class="lbl" for="mvNew">Nom du nouveau chapitre</label><input class="txt" id="mvNew" data-enter="1" maxlength="60" placeholder="Ex. Système digestif" autocomplete="off"></div>',
+    'Ranger', async ()=>{
+      let name = $('#mvSel').value;
+      if(name === '__new__'){ name = clip($('#mvNew').value, 60); if(!name){ modalError('Donne un nom au nouveau chapitre.'); return; } const same = list.find(n=>sameName(n, name)); if(same) name = same; }
+      try{ for(const id of ids) await setChap(id, name); state.sel = null; closeModal(); toast(plural(ids.length,'élément')+(name ? ' dans « '+name+' ».' : ' sans chapitre.')); renderResults(); }
+      catch(e){ modalError('Rangement impossible.'); }
+    });
+}
 /* v3.18.49 : bouton « Non vérifiés » : seulement les schémas et les cartes dont la case « Vérifié » n'est pas cochée. */
 function isUnchecked(i){ return (i.type==='schema' || i.type==='flashcards') && !i.checked; }
 function renderResults(){
@@ -1653,10 +1711,14 @@ function renderResults(){
     '<div class="row"><button class="btn primary" data-act="add">Ajouter du contenu</button><button class="btn ghost" data-act="sample">Voir un exemple</button></div></div>';
     return;
   }
-  const q = state.q.trim().toLowerCase(), filtered = state.filter !== 'all' || !!q || !!state.fold || !!state.unchk;
+  const q = state.q.trim().toLowerCase(), filtered = state.filter !== 'all' || !!q || !!state.fold || !!state.unchk || !!state.chap;
   const courseOf = i => (i.course||'');
   const foldOk = i => !state.fold || courseOf(i) === (state.fold==='__none__' ? '' : state.fold);
-  const list = all.filter(i => (state.filter==='all' || i.type===state.filter) && (!state.unchk || isUnchecked(i)) && foldOk(i) && (!q || searchMatches(i, q)))
+  const scope = all.filter(i => (state.filter==='all' || i.type===state.filter) && foldOk(i));
+  if(state.chap && !scope.some(chapOk)) state.chap = '';
+  const shown = scope.filter(i => (!state.unchk || isUnchecked(i)) && (!q || searchMatches(i, q)));
+  $('#chips').insertAdjacentHTML('beforeend', chapRowHTML(scope, shown));
+  const list = shown.filter(chapOk)
                   .sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
   const groups = new Map();
   list.forEach(i=>{ const k = courseOf(i); if(!groups.has(k)) groups.set(k,[]); groups.get(k).push(i); });
@@ -1671,7 +1733,7 @@ function renderResults(){
       '<button class="icon-btn" data-act="folder-delete" data-name="'+esc(k)+'" aria-label="Supprimer le dossier '+esc(k)+'">'+ICON.trash+'</button></span>' : '';
     return '<section class="group'+(foldIs('r', k) ? ' collapsed' : '')+'"><h2 class="group-title">'+foldBtn('r', k)+'<span class="gname">'+esc(k || 'Sans dossier')+'</span><span class="count">'+g.length+'</span>'+selBtn+
       (m!=null ? '<span class="mastery">Maîtrise : <b>'+m+' %</b></span>' : '')+tools+'</h2>'+
-      (g.length ? '<div class="grid">'+g.map(cardHTML).join('')+'</div>' : '<p class="none small">Dossier vide. Ajoute du contenu ou déplace-y des éléments.</p>')+'</section>';
+      (g.length ? groupBodyHTML(k, g, !!q || !!state.chap) : '<p class="none small">Dossier vide. Ajoute du contenu ou déplace-y des éléments.</p>')+'</section>';
   }).join('');
 }
 /* Recherche en texte intégral : titre, dossier, et contenu (questions, cartes, sections…). */
@@ -1731,7 +1793,7 @@ function cardHTML(it){
 /* ---------- Sélection multiple (suppression en une fois) ---------- */
 function visibleItems(){
   const q = state.q.trim().toLowerCase();
-  return state.items.filter(i => (state.filter==='all' || i.type===state.filter) && (!state.unchk || isUnchecked(i)) && (!state.fold || (i.course||'') === (state.fold==='__none__' ? '' : state.fold)) && (!q || searchMatches(i, q)));
+  return state.items.filter(i => (state.filter==='all' || i.type===state.filter) && (!state.unchk || isUnchecked(i)) && chapOk(i) && (!state.fold || (i.course||'') === (state.fold==='__none__' ? '' : state.fold)) && (!q || searchMatches(i, q)));
 }
 function selIds(){ return state.sel ? Object.keys(state.sel).filter(k=>state.sel[k] && state.items.some(i=>i.id===k)) : []; }
 function selBarHTML(){
@@ -1740,6 +1802,7 @@ function selBarHTML(){
     '<button class="btn sm" data-act="sel-all">Tout sélectionner</button>'+
     '<button class="btn sm ghost" data-act="sel-none">Tout désélectionner</button>'+
     '<button class="btn sm" data-act="sel-move"'+(n?'':' disabled')+'>'+ICON.move+'<span>Déplacer'+(n?' ('+n+')':'')+'</span></button>'+
+    '<button class="btn sm" data-act="sel-chap"'+(n?'':' disabled')+'>'+ICON.folder+'<span>Mettre dans un chapitre'+(n?' ('+n+')':'')+'</span></button>'+
     '<button class="btn sm danger" data-act="sel-del"'+(n?'':' disabled')+'>'+ICON.trash+'<span>Supprimer'+(n?' ('+n+')':'')+'</span></button>'+
     '<button class="btn sm ghost" data-act="sel-done">Terminer</button>';
 }
@@ -7235,6 +7298,9 @@ document.addEventListener('click', async e=>{
       catch(err){ const r = document.createRange(); r.selectNodeContents($('#fmtText')); const s = window.getSelection(); s.removeAllRanges(); s.addRange(r); toast('Sélectionné : fais Copier (Cmd + C).'); }
       break; }
     case 'filter': state.filter = el.dataset.f; if(state.filter==='quiz' || state.filter==='mindmap' || state.filter==='notes') state.unchk = false; renderResults(); break;
+    case 'chap': state.chap = el.dataset.chap || ''; renderResults(); break;
+    case 'sel-chap': openSelChap(); break;
+    case 'sel-chapgrp': if(state.sel){ const grp = visibleItems().filter(i=>(i.course||'') === (el.dataset.name || '') && chapOf(i) === (el.dataset.chap || '') && !isCours(i) && i.type !== 'synthese'), on = grp.every(i=>state.sel[i.id]); grp.forEach(i=>{ state.sel[i.id] = !on; }); renderResults(); } break;
     case 'unchk': state.unchk = !state.unchk; if(state.unchk && state.filter!=='schema' && state.filter!=='flashcards') state.filter = 'all'; renderResults(); break;
     case 'open': openItem(id); break;
     case 'edit': openEdit(id); break;
