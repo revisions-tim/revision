@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="app-version" content="3.19.0">
+<meta name="app-version" content="3.19.1">
 <title>Mes révisions</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icon-192.png">
@@ -460,7 +460,14 @@ textarea.txt.outline{min-height:320px;line-height:1.6}
 .badge.schema{--c:var(--good)}
 .qimg.big img{max-height:560px}
 .qimg .smark{position:absolute;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:var(--accent);opacity:.4;pointer-events:none;border:2px solid #fff;display:grid;place-items:center;font-size:10px;font-weight:700;color:#fff;line-height:1}
-.qimg .smark.on{width:32px;height:32px;margin:-16px 0 0 -16px;background:var(--bad);opacity:1;font-size:17px;box-shadow:0 0 0 3px rgba(255,255,255,.95),0 0 12px rgba(0,0,0,.45);animation:smpulse 1.4s ease-in-out infinite}
+/* v3.19.1 : le repère actif est un anneau vide sur l'endroit exact, le « ? » est décalé à côté pour ne rien cacher. */
+.qimg .smark.off{width:8px;height:8px;margin:-4px 0 0 -4px;border-width:1px}
+.qimg .smark.on{width:20px;height:20px;margin:-10px 0 0 -10px;box-sizing:border-box;background:transparent;border:2.5px solid #e0281b;opacity:1;box-shadow:0 0 0 1.5px #fff,inset 0 0 0 1px rgba(255,255,255,.85);z-index:2}
+.qimg .smark.on::before{content:"";position:absolute;left:50%;top:50%;width:26px;height:2.5px;background:#e0281b;box-shadow:0 0 0 1px #fff;transform-origin:0 50%;transform:translateY(-50%) rotate(var(--a,-45deg)) translateX(10px)}
+.qimg .smark.on b{position:absolute;left:50%;top:50%;width:20px;height:20px;margin:-10px 0 0 -10px;border-radius:50%;background:#e0281b;color:#fff;font-size:13px;line-height:1;display:grid;place-items:center;box-shadow:0 0 0 1.5px #fff;transform:translate(var(--dx,30px),var(--dy,-30px))}
+.qimg .smark.on.fx{--dx:-30px;--a:-135deg}
+.qimg .smark.on.fy{--dy:30px;--a:45deg}
+.qimg .smark.on.fx.fy{--a:135deg}
 .qimg .smark.num{width:24px;height:24px;margin:-12px 0 0 -12px;opacity:1;background:var(--accent);font-size:12px}
 @keyframes smpulse{50%{transform:scale(1.14)}}
 .qimg[data-sch]{cursor:crosshair}
@@ -947,7 +954,7 @@ svg.pen{display:block}
 'use strict';
 
 /* ---------- Utilitaires ---------- */
-const APP_VERSION = '3.19.0';
+const APP_VERSION = '3.19.1';
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -3425,7 +3432,8 @@ function schMarksHTML(labels, idx){
       return '<span class="sband on" style="top:'+(l.y*100)+'%;height:'+((l.y2-l.y)*100)+'%"><b>?</b></span>';
     }
     const polyH = (i===idx && l.poly && l.poly.length >= 3) ? '<svg class="leg-polysvg" viewBox="0 0 100 100" preserveAspectRatio="none"><polygon class="leg-poly on" points="'+l.poly.map(q=>(q.x*100).toFixed(2)+','+(q.y*100).toFixed(2)).join(' ')+'"/></svg>' : '';
-    return polyH+'<span class="smark'+(i===idx?' on':'')+'" style="left:'+(l.x*100)+'%;top:'+(l.y*100)+'%">'+(i===idx?'?':'')+'</span>'+(l.more || []).map(m=>'<span class="smark'+(i===idx?' on':'')+'" style="left:'+(m.x*100)+'%;top:'+(m.y*100)+'%">'+(i===idx?'?':'')+'</span>').join('');
+    const one = q => '<span class="smark'+(i===idx ? ' on'+(q.x > .86 ? ' fx' : '')+(q.y < .14 ? ' fy' : '') : ' off')+'" style="left:'+(q.x*100)+'%;top:'+(q.y*100)+'%">'+(i===idx ? '<b>?</b>' : '')+'</span>';
+    return polyH+one(l)+(l.more || []).map(one).join('');
   }).join('');
 }
 function schPolyDraw(svg, l, ox, oy, w, h, col){
