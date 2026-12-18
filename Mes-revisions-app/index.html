@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="app-version" content="3.19.1">
+<meta name="app-version" content="3.19.2">
 <title>Mes révisions</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icon-192.png">
@@ -460,6 +460,11 @@ textarea.txt.outline{min-height:320px;line-height:1.6}
 .badge.schema{--c:var(--good)}
 .qimg.big img{max-height:560px}
 .qimg .smark{position:absolute;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:var(--accent);opacity:.4;pointer-events:none;border:2px solid #fff;display:grid;place-items:center;font-size:10px;font-weight:700;color:#fff;line-height:1}
+/* v3.19.2 : touche Entrée dans tout l'exercice de schéma, et schéma suivant proposé à 100 %. */
+.kbd-e{opacity:.65;font-weight:400}
+.sch-sug{margin:18px auto 0;padding:14px 16px;max-width:520px;border:1px solid var(--line);border-radius:14px;text-align:left}
+.sch-sug b{display:block;font-size:1.05em;margin:2px 0}
+.sch-sug .row{margin-top:12px;justify-content:flex-start}
 /* v3.19.1 : le repère actif est un anneau vide sur l'endroit exact, le « ? » est décalé à côté pour ne rien cacher. */
 .qimg .smark.off{width:8px;height:8px;margin:-4px 0 0 -4px;border-width:1px}
 .qimg .smark.on{width:20px;height:20px;margin:-10px 0 0 -10px;box-sizing:border-box;background:transparent;border:2.5px solid #e0281b;opacity:1;box-shadow:0 0 0 1.5px #fff,inset 0 0 0 1px rgba(255,255,255,.85);z-index:2}
@@ -954,7 +959,7 @@ svg.pen{display:block}
 'use strict';
 
 /* ---------- Utilitaires ---------- */
-const APP_VERSION = '3.19.1';
+const APP_VERSION = '3.19.2';
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -2151,7 +2156,7 @@ async function openItem(id){
   if(it.type==='flashcards') startCards(it);
   else if(it.type==='quiz') startQuiz(it);
   else if(it.type==='synthese') startSynth(it);
-  else if(it.type==='schema') startSchema(it);
+  else if(it.type==='schema'){ state.schQueue = null; startSchema(it); }
   else if(it.type==='notes') startNotes(it);
   else startMap(it);
   window.scrollTo(0,0);
@@ -2772,7 +2777,7 @@ function schPrepare(){
   z.opts = shuffle([idx].concat(others.slice(0,3)));
 }
 function renderSchema(){
-  const z = state.schema, it = z.item, labels = it.payload.labels;
+  const z = state.schema, it = z.item, labels = it.payload.labels; z.shownAt = Date.now();
   let h = viewHeader(it, z.phase==='start') + '<main class="quiz'+(z.phase==='start' && z.tab==='view' ? ' wide' : '')+'"><div class="sch-refbar"><button class="btn sm'+(state.schRef ? ' primary' : '')+'" data-act="sch-ref">'+(state.schRef ? 'Fermer le cours' : 'Cours à côté')+'</button></div>';
   if(z.phase==='start'){
     const st = it.stats || {};
@@ -2784,7 +2789,7 @@ function renderSchema(){
       schemaImg(it, schMarksHTML(labels, -1))+
       '<p class="hint">Un repère rouge « ? » s\'allume sur le schéma : trouve le nom de la structure.</p>'+
       '<label class="lbl" for="schMode">Façon de répondre</label><select class="txt" id="schMode"><option value="typed"'+(z.typed?' selected':'')+'>Écrire la réponse</option><option value="choice"'+(!z.typed && !z.oral?' selected':'')+'>Choix multiples</option><option value="oral"'+(z.oral?' selected':'')+'>Oral : je réponds dans ma tête et je me juge</option></select>'+
-      '<div class="row" style="justify-content:flex-start"><button class="btn primary" data-act="sch-start">Commencer</button></div></div>';
+      '<div class="row" style="justify-content:flex-start"><button class="btn primary" data-act="sch-start">Commencer<span class="kbd-e" aria-hidden="true"> ↵</span></button></div></div>';
     }
   }else if(z.phase==='play'){
     const idx = z.order[z.pos], l = labels[idx], total = z.order.length;
@@ -2793,24 +2798,25 @@ function renderSchema(){
       '<h2 class="qtext">Comment s\'appelle la structure repérée en rouge ?</h2>';
     if(!z.answered){
       if(z.oral){
-        if(!z.shown) h += '<div class="row" style="justify-content:flex-start"><button class="btn primary" data-act="sch-show">Voir le nom</button></div>';
-        else h += '<div class="fb" role="status"><strong>'+esc(l.label)+'</strong>'+(l.note ? ' '+esc(l.note) : '')+'</div><div class="row" style="justify-content:flex-start"><button class="btn" data-act="sch-miss">À revoir</button><button class="btn primary" data-act="sch-know">Je savais</button></div>';
+        if(!z.shown) h += '<div class="row" style="justify-content:flex-start"><button class="btn primary" data-act="sch-show">Voir le nom<span class="kbd-e" aria-hidden="true"> ↵</span></button></div>';
+        else h += '<div class="fb" role="status"><strong>'+esc(l.label)+'</strong>'+(l.note ? ' '+esc(l.note) : '')+'</div><div class="row" style="justify-content:flex-start"><button class="btn" data-act="sch-miss">À revoir</button><button class="btn primary" data-act="sch-know">Je savais<span class="kbd-e" aria-hidden="true"> ↵</span></button></div>';
       }
-      else if(z.typed) h += '<input class="txt" id="schAns" placeholder="Ta réponse" autocomplete="off" autocapitalize="off" spellcheck="false"><div class="row" style="margin-top:12px;justify-content:flex-start"><button class="btn primary" data-act="sch-check">Valider</button><button class="btn" data-act="sch-skip">Je ne sais pas</button></div>';
+      else if(z.typed) h += '<input class="txt" id="schAns" placeholder="Ta réponse" autocomplete="off" autocapitalize="off" spellcheck="false"><div class="row" style="margin-top:12px;justify-content:flex-start"><button class="btn primary" data-act="sch-check">Valider<span class="kbd-e" aria-hidden="true"> ↵</span></button><button class="btn" data-act="sch-skip">Je ne sais pas</button></div>';
       else h += '<div class="opts">'+z.opts.map((k,j)=>'<button class="opt" data-act="sch-pick" data-i="'+k+'"><span class="key">'+'ABCD'[j]+'</span><span>'+esc(labels[k].label)+'</span></button>').join('')+'<button class="btn ghost sm" data-act="sch-skip" style="justify-self:start">Je ne sais pas</button></div>';
     }else{
       const v = z.verdict;
       h += '<div class="fb '+(v.ok?'ok':'ko')+'" role="status"><strong>'+(v.ok ? (v.exact?'Bien joué !':'Correct (à une faute près).') : 'Pas tout à fait.')+'</strong>'+
         (v.ok && v.exact ? '' : 'Réponse : '+esc(l.label)+'. ')+(l.note ? esc(l.note) : '')+'</div>'+
         '<div class="row" style="justify-content:flex-start">'+(!v.ok && z.typed && !v.skipped ? '<button class="btn" data-act="sch-right">J\'avais juste</button>' : '')+
-        '<button class="btn primary" data-act="sch-next">'+(z.pos===total-1?'Voir le résultat':'Suivante')+'</button></div>';
+        '<button class="btn primary" data-act="sch-next">'+(z.pos===total-1?'Voir le résultat':'Suivante')+'<span class="kbd-e" aria-hidden="true"> ↵</span></button></div>';
     }
   }else{
     const okN = z.results.filter(r=>r.ok).length, n = z.results.length, pct = Math.round(okN/n*100), wrong = z.results.filter(r=>!r.ok);
     h += '<div class="end"><div class="ring" style="--p:'+pct+'"><div>'+pct+' %</div></div><h2 class="view-title" style="margin-top:0">'+(pct>=90?'Excellent !':pct>=70?'Très bien.':pct>=50?'C\'est en bonne voie.':'À retravailler.')+'</h2>'+
       '<p class="meta">'+okN+' bonne'+(okN>1?'s':'')+' réponse'+(okN>1?'s':'')+' sur '+n+' · '+fmtDur(Date.now()-z.t0)+'</p>'+
-      '<div class="row" style="margin-top:16px">'+(wrong.length?'<button class="btn primary" data-act="sch-retry">Refaire les ratés ('+wrong.length+')</button>':'')+
-      (state.schQueue && state.schQueue.length ? '<button class="btn primary" data-act="sch-qnext">Schéma suivant ('+state.schQueue.length+')</button>' : '')+'<button class="btn" data-act="sch-again">Recommencer</button><button class="btn ghost" data-act="back">Bibliothèque</button></div>'+
+      '<div class="row" style="margin-top:16px">'+(wrong.length?'<button class="btn primary" data-act="sch-retry">Refaire les ratés ('+wrong.length+')<span class="kbd-e" aria-hidden="true"> ↵</span></button>':'')+
+      (state.schQueue && state.schQueue.length ? '<button class="btn primary" data-act="sch-qnext">Schéma suivant ('+state.schQueue.length+')'+(wrong.length ? '' : '<span class="kbd-e" aria-hidden="true"> ↵</span>')+'</button>' : '')+'<button class="btn" data-act="sch-again">Recommencer</button><button class="btn ghost" data-act="back">Bibliothèque</button></div>'+
+      (pct===100 && !(state.schQueue && state.schQueue.length) ? schSuggestHTML(it) : '')+
       (wrong.length ? '<div class="review"><h3>À revoir</h3>'+wrong.map(r=>'<div class="rev"><b>'+esc(labels[r.i].label)+'</b>'+(labels[r.i].note?'<div class="meta">'+esc(labels[r.i].note)+'</div>':'')+(r.given?'<div class="no">Ta réponse : '+esc(r.given)+'</div>':'')+'</div>').join('')+'</div>' : '')+'</div>';
   }
   h += '</main>'; $('#app').innerHTML = h;
@@ -2828,8 +2834,37 @@ function schPick(k){ const z = state.schema; if(!z || z.answered) return; const 
 function schNext(){
   const z = state.schema; if(!z || !z.answered) return;
   z.pos++; z.answered = false; z.verdict = null;
-  if(z.pos >= z.order.length){ z.phase = 'end'; schRecord(z); renderSchema(); return; }
+  if(z.pos >= z.order.length){ z.phase = 'end'; if(z.results.every(r=>r.ok)) (state.schDone = state.schDone || {})[z.item.id] = 1; schRecord(z); renderSchema(); return; }
   schPrepare(); renderSchema();
+}
+/* v3.19.2 : à 100 %, on propose le schéma suivant : même cours, même chapitre d'abord, pas encore réussi à 100 %, jamais essayés en premier. */
+function schSuggest(it){
+  const done = state.schDone || {}, best = i=>i.stats && typeof i.stats.best==='number' ? i.stats.best : -1;
+  const list = state.items.filter(i=>i.type==='schema' && i.id!==it.id && (i.course||'')===(it.course||'') && !done[i.id] && best(i) < 100);
+  const same = i=>chapOf(i)===chapOf(it) ? 0 : 1;
+  list.sort((a,b)=>same(a)-same(b) || chapSort(chapOf(a), chapOf(b)) * (chapOf(a)===chapOf(b) ? 0 : 1) || best(a)-best(b) || a.title.localeCompare(b.title,'fr',{ numeric:true }));
+  return list[0] || null;
+}
+function schSuggestHTML(it){
+  const n = schSuggest(it);
+  if(!n) return '<div class="sch-sug"><span class="meta">Tu as réussi tous les autres schémas de ce cours. Bravo !</span></div>';
+  const st = n.stats || {}, inf = [chapOf(n), plural(n.payload.labels.length,'légende'), st.attempts ? 'meilleur score : '+st.best+' %' : 'jamais essayé'].filter(Boolean);
+  return '<div class="sch-sug"><span class="meta">Schéma suivant</span><b>'+esc(n.title)+'</b><span class="meta">'+esc(inf.join(' · '))+'</span><div class="row"><button class="btn primary" data-act="sch-sugg" data-id="'+esc(n.id)+'">Faire ce schéma<span class="kbd-e" aria-hidden="true"> ↵</span></button></div></div>';
+}
+async function schGoSuggest(id){
+  const it = state.items.find(i=>i.id===id), from = state.schema; if(!it || !from) return;
+  await preloadImages(imageIds(it)); if(state.schema !== from) return;
+  startSchema(it); state.schema.tab = 'train';
+  schBegin(shuffle(it.payload.labels.map((l,k)=>k)), true); window.scrollTo(0,0);
+}
+/* Entrée appuie sur le bouton principal de l'écran. Le court délai évite qu'un double appui saute un écran. */
+function schEnter(e){
+  const z = state.schema; if(!z || $('#modalRoot').firstChild || document.getElementById('legFull')) return;
+  if(e.target && e.target.id!=='schAns' && /INPUT|TEXTAREA|SELECT|BUTTON|^A$/.test(e.target.tagName)) return;
+  if(z.phase==='start' && z.tab!=='train') return;
+  const b = document.querySelector('#app main .btn.primary[data-act^="sch-"]:not([data-act="sch-ref"])'); if(!b) return;
+  e.preventDefault(); if(e.repeat || Date.now() - (z.shownAt || 0) < 250) return;
+  b.click();
 }
 async function schRecord(z){
   const res = z.results.slice(); if(!res.length) return;
@@ -7466,6 +7501,7 @@ document.addEventListener('click', async e=>{
     case 'sch-know': { const z = state.schema; if(z && z.oral && !z.answered){ schAnswer(true, true, '', false); schNext(); } break; }
     case 'sch-miss': { const z = state.schema; if(z && z.oral && !z.answered){ schAnswer(false, false, '', true); schNext(); } break; }
     case 'sch-qnext': schQueueNext(); break;
+    case 'sch-sugg': schGoSuggest(id); break;
     case 'sch-skip': schAnswer(false, false, '', true); break;
     case 'sch-pick': schPick(i); break;
     case 'sch-right': { const z = state.schema; if(z && z.answered){ const r = z.results[z.results.length-1]; if(r){ r.ok = true; r.given = ''; } z.verdict = { ok:true, exact:true }; schNext(); } break; }
@@ -7591,10 +7627,10 @@ document.addEventListener('paste', e=>{
 document.addEventListener('keydown', e=>{
   if(e.key==='Escape' && state.schema && state.schema.full){ schLegendCloseFull(); return; }
   if(e.key==='Escape' && $('#modalRoot').firstChild){ closeModal(); return; }
+  if(e.key==='Enter' && state.view==='schema' && !e.isComposing){ schEnter(e); if(e.defaultPrevented) return; }
   if(e.key==='Enter' && e.target && e.target.id){
     if(e.target.id==='lgPass' || e.target.id==='lgMail'){ e.preventDefault(); loginDo('in'); return; }
     if(e.target.id==='fcAns'){ e.preventDefault(); fcCheck(); return; }
-    if(e.target.id==='schAns'){ e.preventDefault(); schCheck(); return; }
     if(e.target.id==='decWord'){ e.preventDefault(); decAnalyze(); return; }
     if(e.target.id==='schPop'){ e.preventDefault(); const ee = state.sedit; if(ee && ee.labels[ee.pending]) ee.labels[ee.pending].label = e.target.value; schCommitPending(); renderSchemaEdit(); return; }
   }
