@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="app-version" content="3.19.2">
+<meta name="app-version" content="3.20.2">
 <title>Mes révisions</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icon-192.png">
@@ -460,6 +460,13 @@ textarea.txt.outline{min-height:320px;line-height:1.6}
 .badge.schema{--c:var(--good)}
 .qimg.big img{max-height:560px}
 .qimg .smark{position:absolute;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:var(--accent);opacity:.4;pointer-events:none;border:2px solid #fff;display:grid;place-items:center;font-size:10px;font-weight:700;color:#fff;line-height:1}
+/* v3.20.0 : carnet d'erreurs avec compteur sur 3. */
+.nb-sec{margin-top:22px;text-align:left}.nb-sec h3{margin:0 0 8px}
+.nb-row{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--surface2);border:1.5px solid var(--line);border-radius:10px;padding:10px 14px;margin-bottom:8px;font-size:14px}
+.nb-row small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+.nb-n{flex:none;font-weight:700;color:var(--accent);font-variant-numeric:tabular-nums}
+.nb-opt{margin-top:14px}.nb-opt summary{cursor:pointer;color:var(--muted);font-size:14px;padding:6px 0}
+.nb-line{margin-top:8px;font-size:13px;color:var(--muted)}
 /* v3.19.2 : touche Entrée dans tout l'exercice de schéma, et schéma suivant proposé à 100 %. */
 .kbd-e{opacity:.65;font-weight:400}
 .sch-sug{margin:18px auto 0;padding:14px 16px;max-width:520px;border:1px solid var(--line);border-radius:14px;text-align:left}
@@ -959,7 +966,7 @@ svg.pen{display:block}
 'use strict';
 
 /* ---------- Utilitaires ---------- */
-const APP_VERSION = '3.19.2';
+const APP_VERSION = '3.20.2';
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1580,6 +1587,42 @@ function viewHeader(it, withEdit){
 function wrongQuestions(it){
   const w = it.wrong || {}; return it.payload.questions.filter(q=>w[hkey(q.question)]);
 }
+/* v3.20.0 : une question ratée sort du carnet après 3 bonnes réponses à des jours différents.
+   Fiche : n = fois ratée, c = bonnes réponses comptées, ok = jour de la dernière comptée, d = jour où elle revient.
+   Les anciennes fiches n'ont que n et t : elles valent 0/3 et sont à revoir aujourd'hui. */
+const NB_GOAL = 3, NB_WAIT = [0, 1, 3];
+function dayPlus(n){ const d = new Date(); d.setHours(12,0,0,0); d.setDate(d.getDate() + n); return dayKey(d); }
+function nbC(e){ return (e && e.c) || 0; }
+function nbDue(e){ return !!e && (!e.d || e.d <= dayKey()); }
+function nbStep(old, good){
+  const day = dayKey(), n = (old && old.n) || 0;
+  if(!good) return { n: n + 1, t: Date.now(), c: 0, d: day };
+  if(!old) return null;
+  if(old.ok === day) return old;
+  const c = nbC(old) + 1;
+  return c >= NB_GOAL ? null : { n, t: old.t || Date.now(), c, ok: day, d: dayPlus(NB_WAIT[c]) };
+}
+function nbEntry(q){ const it = q && q._s ? state.items.find(i=>i.id===q._s) : null; return (it && it.wrong && it.wrong[q._k]) || null; }
+/* D'abord celles d'aujourd'hui, les plus ratées en premier ; ensuite les autres, par date de retour. */
+function nbList(){
+  const out = [];
+  state.items.forEach(it=>{ if(it.type==='quiz') wrongQuestions(it).forEach(q=>{ const k = hkey(q.question), e = it.wrong[k]; out.push({ q:Object.assign({_s:it.id,_k:k}, q), e, due:nbDue(e), title:it.title }); }); });
+  return out.sort((a,b)=> (b.due - a.due) || (a.due ? 0 : a.e.d.localeCompare(b.e.d)) || ((b.e.n||0) - (a.e.n||0)) || ((a.e.t||0) - (b.e.t||0)));
+}
+function nbWhen(e){ return nbDue(e) ? 'à revoir aujourd\'hui' : 'revient ' + (e.d === dayPlus(1) ? 'demain' : fmtDay(e.d)); }
+function nbLineHTML(nb){
+  if(!nb) return '';
+  const t = nb.after ? nbC(nb.after) + '/' + NB_GOAL + (nb.same ? ' (déjà comptée aujourd\'hui)' : '') + ', ' + nbWhen(nb.after) + '.' : NB_GOAL + '/' + NB_GOAL + ', la question sort du carnet.';
+  return '<div class="nb-line">Carnet d\'erreurs : ' + t + '</div>';
+}
+function nbStartHTML(){
+  const L = nbList(), due = L.filter(x=>x.due), later = L.filter(x=>!x.due);
+  const rows = a => a.map(x=>'<div class="nb-row"><span>'+esc(clip(x.q.question, 160))+'<small>'+esc(x.title)+' · ratée '+(x.e.n||1)+' fois'+(x.due ? '' : ' · '+esc(nbWhen(x.e)))+'</small></span><span class="nb-n">'+nbC(x.e)+'/'+NB_GOAL+'</span></div>').join('');
+  return { buttons: (due.length ? '<button class="btn primary" data-act="nb-due">Revoir celles d\'aujourd\'hui ('+due.length+')</button>' : '')+
+      (later.length || !due.length ? '<button class="btn'+(due.length ? '' : ' primary')+'" data-act="nb-all">Tout revoir ('+L.length+')</button>' : ''),
+    list: '<section class="nb-sec"><h3>À revoir aujourd\'hui ('+due.length+')</h3>'+(rows(due) || '<p class="hint">Rien à revoir aujourd\'hui. Les autres reviennent à la date indiquée.</p>')+'</section>'+
+      (later.length ? '<section class="nb-sec"><h3>Plus tard ('+later.length+')</h3>'+rows(later)+'</section>' : '') };
+}
 function notebookCount(){ return state.items.reduce((n,i)=> i.type==='quiz' ? n + wrongQuestions(i).length : n, 0); }
 function cardKey(c){ return hkey((c.front||'') + '§' + (c.back||'')); }
 function dueCount(it){
@@ -1625,7 +1668,7 @@ function todayDueCards(){
 }
 function renderToday(){
   const box = $('#today'); if(!box) return;
-  const dueCards = todayDueCards(), nb = notebookCount(), errC = errorCards(true).length;
+  const dueCards = todayDueCards(), nb = notebookCount(), nbToday = nb ? nbList().filter(x=>x.due).length : 0, errC = errorCards(true).length;
   const starQ = state.items.reduce((n,i)=> i.type==='quiz' ? n + i.payload.questions.filter(q=>q.star).length : n, 0);
   const starC = state.items.reduce((n,i)=> i.type==='flashcards' ? n + i.payload.cards.filter(c=>c.star).length : n, 0);
   const schDue = schDueCount();
@@ -1635,7 +1678,7 @@ function renderToday(){
     '<div class="today-row">'+
       (dueCards.length ? '<button class="today-card" data-act="today-cards"><b>'+dueCards.length+'</b><span>carte'+(dueCards.length>1?'s':'')+' à revoir</span></button>' : '')+
       (schDue ? '<button class="today-card" data-act="today-schemas"><b>'+schDue+'</b><span>structure'+(schDue>1?'s':'')+' à revoir</span></button>' : '')+
-      (nb ? '<button class="today-card" data-act="notebook"><b>'+nb+'</b><span>erreur'+(nb>1?'s':'')+' à corriger (quiz)</span></button>' : '')+
+      (nb ? '<button class="today-card" data-act="notebook"><b>'+nbToday+'</b><span>erreur'+(nbToday>1?'s':'')+' à revoir (quiz) · '+nb+' dans le carnet</span></button>' : '')+
       (errC ? '<button class="today-card" data-act="err-cards"><b>'+errC+'</b><span>erreur'+(errC>1?'s':'')+' en cartes</span></button>' : '')+
       (starQ ? '<button class="today-card" data-act="star-quiz"><b>⭐ '+starQ+'</b><span>question'+(starQ>1?'s':'')+' prioritaire'+(starQ>1?'s':'')+'</span></button>' : '')+
       (starC ? '<button class="today-card" data-act="star-cards"><b>⭐ '+starC+'</b><span>carte'+(starC>1?'s':'')+' prioritaire'+(starC>1?'s':'')+'</span></button>' : '')+
@@ -2021,11 +2064,10 @@ async function startMixFromModal(){
   window.scrollTo(0,0);
 }
 async function openNotebook(){
-  let qs = []; const ids = [];
-  state.items.forEach(it=>{ if(it.type==='quiz') wrongQuestions(it).forEach(q=>{ qs.push(Object.assign({_s:it.id,_k:hkey(q.question)}, q)); }); imageIds(it).forEach(x=>ids.push(x)); });
-  if(!qs.length){ toast('Ton carnet d\'erreurs est vide.'); return; }
-  await preloadImages(ids);
-  shuffle(qs); startQuiz(virtualQuiz('Carnet d\'erreurs', qs)); window.scrollTo(0,0);
+  const L = nbList();
+  if(!L.length){ if(state.view !== 'library') goLibrary(); toast('Ton carnet d\'erreurs est vide.'); return; }
+  await preloadImages(L.map(x=>x.q.image).filter(Boolean));
+  startQuiz(Object.assign(virtualQuiz('Carnet d\'erreurs', L.map(x=>x.q)), { notebook:true })); window.scrollTo(0,0);
 }
 
 /* ---------- Génération avec Claude (version hébergée) ---------- */
@@ -2215,42 +2257,48 @@ function readQuizOptions(){
 function pickOption(i){
   const z = state.quiz; if(!z || z.phase!=='play' || z.picked!==null) return;
   const q = z.qs[z.pos]; if(i<0 || i>=q.options.length) return;
-  z.picked = i; z.results.push({ q, picked:i, ok:i===q.answer });
+  const r = { q, picked:i, ok:i===q.answer }, before = nbEntry(q);
+  z.picked = i; z.results.push(r);
+  recordAnswers([r]); /* tout de suite : rien n'est perdu si on quitte le quiz */
+  const after = nbEntry(q);
+  z.nb = before || after ? { after, same: r.ok && !!before && before.ok === dayKey() } : null;
   renderQuiz();
 }
 function nextQuestion(){
   const z = state.quiz; if(!z || z.phase!=='play' || z.picked===null) return;
   z.pos++; z.picked = null; z.noteOpen = false;
-  if(z.pos >= z.qs.length){ stopExamTimer(); z.phase = 'end'; z.dur = Date.now() - z.t0; recordQuizResults(z); }
+  if(z.pos >= z.qs.length){ stopExamTimer(); z.phase = 'end'; z.dur = Date.now() - z.t0; recordQuizScore(z); }
   renderQuiz();
 }
-/* Mémorise les erreurs (carnet d'erreurs) et le meilleur score. */
-async function recordQuizResults(z){
-  logActivity(z.results.length);
+/* Mémorise des réponses dès qu'elles sont données (carnet d'erreurs, structures et cartes d'un examen blanc). */
+async function recordAnswers(list){
+  if(!list.length) return;
+  logActivity(list.length);
   const bySrc = {};
-  z.results.forEach(r=>{ if(r.q._s && r.q._s!=='virtual') (bySrc[r.q._s] = bySrc[r.q._s] || []).push(r); });
-  const pct = Math.round(z.results.filter(r=>r.ok).length / z.results.length * 100);
+  list.forEach(r=>{ if(r.q._s && r.q._s!=='virtual') (bySrc[r.q._s] = bySrc[r.q._s] || []).push(r); });
   for(const sid of Object.keys(bySrc)){
     try{
       await updateItem(sid, it=>{
         const w = Object.assign({}, it.wrong || {});
         bySrc[sid].forEach(r=>{
           const k = r.q._k;
-          if(r.ok) delete w[k]; else w[k] = { n: ((w[k] && w[k].n) || 0) + 1, t: Date.now() };
+          const e = nbStep(w[k], r.ok); if(e) w[k] = e; else delete w[k];
         });
         it.wrong = w;
-        if(z.full && !z.item.virtual && sid===z.item.id){
-          const old = it.stats || {};
-          it.stats = { attempts:(old.attempts||0)+1, best:Math.max(old.best||0,pct), last:pct };
-        }
         return it;
       });
     }catch(e){}
   }
   const schBy = {}, cardBy = {};
-  z.results.forEach(r=>{ if(r.q._sch) (schBy[r.q._sch.id] = schBy[r.q._sch.id] || []).push(r); if(r.q._card) (cardBy[r.q._card.id] = cardBy[r.q._card.id] || []).push(r); });
+  list.forEach(r=>{ if(r.q._sch) (schBy[r.q._sch.id] = schBy[r.q._sch.id] || []).push(r); if(r.q._card) (cardBy[r.q._card.id] = cardBy[r.q._card.id] || []).push(r); });
   for(const sid of Object.keys(schBy)){ try{ await updateItem(sid, it=>{ const pr = Object.assign({}, it.progress || {}); schBy[sid].forEach(r=>{ pr[r.q._sch.key] = srStep(pr[r.q._sch.key], r.ok); }); it.progress = pr; return it; }); }catch(e){} }
   for(const sid of Object.keys(cardBy)){ try{ await updateItem(sid, it=>{ const pr = Object.assign({}, it.progress || {}); cardBy[sid].forEach(r=>{ const k = r.q._card.key, o = pr[k], b = r.ok ? Math.min(4, (o ? o.b : 0) + 1) : 0; pr[k] = { b, d: r.ok ? Date.now() + INTERVALS[b]*DAY : Date.now() }; }); it.progress = pr; return it; }); }catch(e){} }
+}
+/* Score du quiz : seulement quand il est terminé en entier. */
+async function recordQuizScore(z){
+  if(!z.full || z.item.virtual || !z.results.length) return;
+  const pct = Math.round(z.results.filter(r=>r.ok).length / z.results.length * 100);
+  try{ await updateItem(z.item.id, it=>{ const old = it.stats || {}; it.stats = { attempts:(old.attempts||0)+1, best:Math.max(old.best||0,pct), last:pct }; return it; }); }catch(e){}
 }
 /* ================= v2.8 : priorités ⭐, mode examen, import multiple, statistiques, tableau périodique ================= */
 
@@ -2293,9 +2341,10 @@ function finishExam(){
   const z = state.quiz; if(!z) return;
   stopExamTimer();
   const start = z.picked!==null ? z.pos + 1 : z.pos;
-  for(let k = start; k < z.qs.length; k++) z.results.push({ q:z.qs[k], picked:null, ok:false });
+  const rest = []; for(let k = start; k < z.qs.length; k++) rest.push({ q:z.qs[k], picked:null, ok:false });
+  z.results = z.results.concat(rest); recordAnswers(rest);
   z.timedOut = true; z.phase = 'end'; z.dur = Date.now() - z.t0;
-  recordQuizResults(z); renderQuiz();
+  recordQuizScore(z); renderQuiz();
 }
 
 /* ---------- Import de plusieurs fichiers d'un coup ---------- */
@@ -2659,12 +2708,30 @@ async function printNotes(items, withInk){
   toast('Préparation de l\'impression…');
   for(const it of items){ for(let i = 0; i < it.payload.pages.length; i++){ const s = await notePageImage(it, i, withInk); if(s) imgs.push(s); n++; if(total > 8 && n % 8 === 0) toast('Préparation : ' + n + ' / ' + total + ' pages…'); } }
   if(!imgs.length){ toast('Rien à imprimer : les pages sont introuvables.'); return; }
+  /* v3.20.1 : le Mac bloque window.print() lancé après une longue préparation (plus de clic direct).
+     On prépare d'abord, puis la personne clique sur « Imprimer » : l'impression part alors directement du clic. */
+  state.printImgs = imgs;
+  const name = items.length === 1 ? items[0].title : 'syntheses';
+  openModal('Prêt à imprimer',
+    '<p class="hint">'+plural(imgs.length,'page')+' prête'+(imgs.length>1?'s':'')+'. Clique sur « Imprimer ». Si rien ne s\'ouvre, télécharge le PDF et imprime-le depuis Aperçu.</p>'+
+    '<div class="row" style="margin:10px 0"><button class="btn" data-act="print-pdf" data-name="'+esc(name)+'">'+ICON.download+'<span>Télécharger en PDF</span></button></div>',
+    'Imprimer', printNow);
+}
+function printNow(){
+  const imgs = state.printImgs || []; if(!imgs.length){ closeModal(); return; }
+  closeModal();
   const root = $('#printRoot');
   root.innerHTML = imgs.map(s=>'<article class="print-sheet brk"><img class="pr-note" src="'+s+'" alt=""></article>').join('');
   document.body.classList.add('is-printing');
   const fin = ()=>{ document.body.classList.remove('is-printing'); root.innerHTML = ''; window.removeEventListener('afterprint', fin); };
   window.addEventListener('afterprint', fin);
-  setTimeout(()=>window.print(), 500);
+  window.print();
+}
+function printPdf(name){
+  const imgs = state.printImgs || []; const pages = [];
+  imgs.forEach(s=>{ const d = inkImgDims(s); if(d && d[0]) pages.push({ jpeg:s, w:d[0], h:d[1] }); });
+  if(!pages.length){ toast('PDF impossible : aucune page lisible.'); return; }
+  downloadBlob(buildPdf(pages), slug(name || 'syntheses') + '.pdf'); toast('PDF téléchargé : ouvre-le et fais Cmd + P.');
 }
 
 /* ================= v2.9 : schémas à légender, décodeur de termes, examen blanc, réponses écrites, erreurs en cartes ================= */
@@ -5280,7 +5347,7 @@ function inkUpdateUI(){
   el.querySelector('#neTMenuBtn').classList.toggle('on', z.tool === 'hand' || z.tool === 'shape');
   const on = (id, v)=>{ const x = el.querySelector('#'+id); if(x) x.classList.toggle('on', !!v); };
   on('neMImp', z.improve); on('neImpTop', z.improve); on('neMRef', !!z.ref); on('neMExp', !!z.exp); on('neRecBtn', !!z.rec); if(z.exp) inkExpSync();
-  { const rt = el.querySelector('#neRecT'); if(rt){ rt.hidden = !z.rec; if(z.rec) rt.textContent = '● ' + fmtDur((Date.now() - z.rec.t0) / 1000); } }
+  { const rt = el.querySelector('#neRecT'); if(rt){ rt.hidden = !z.rec; if(z.rec) rt.textContent = '● ' + fmtChrono((Date.now() - z.rec.t0) / 1000); } }
   { const so = z.sel.length === 1 ? z.objs[z.sel[0]] : null, hb = el.querySelector('#neHear'); if(hb) hb.hidden = !(so && so.ar); }
   on('neMRuler', z.ruler.on); on('neMSnap', z.snap); on('neMFinger', z.finger); on('neMHand', z.tool === 'hand'); on('neDictTop', z.dict);
   el.querySelectorAll('.ne-tmic').forEach(m=>m.classList.toggle('on', !!z.dict && z.dict.ta === m._ta));
@@ -5815,7 +5882,7 @@ function inkRefBuild(){
 async function recPut(id, blob){ const db = await idbOpen(); return new Promise((res, rej)=>{ const tx = db.transaction('img', 'readwrite'); tx.objectStore('img').put(blob, 'rec_' + id); tx.oncomplete = res; tx.onerror = ()=>rej(tx.error); }); }
 async function recGet(id){ try{ const db = await idbOpen(); return await new Promise(res=>{ const r = db.transaction('img').objectStore('img').get('rec_' + id); r.onsuccess = ()=>res(r.result || null); r.onerror = ()=>res(null); }); }catch(e){ return null; } }
 async function recDel(id){ try{ const db = await idbOpen(); await new Promise(res=>{ const tx = db.transaction('img', 'readwrite'); tx.objectStore('img').delete('rec_' + id); tx.oncomplete = res; tx.onerror = res; }); }catch(e){} }
-function fmtDur(s){ s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); }
+function fmtChrono(s){ s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); }
 async function inkRecStart(){
   const z = ink; if(!z || z.rec) return;
   if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder){ toast('L\'enregistrement audio n\'est pas disponible sur ce navigateur.'); return; }
@@ -5825,7 +5892,7 @@ async function inkRecStart(){
     const mr = mime ? new MediaRecorder(stream, { mimeType:mime }) : new MediaRecorder(stream);
     const rec = { id:uid('r'), mr, stream, chunks:[], t0:Date.now(), mime:mr.mimeType || mime || 'audio/mp4' };
     mr.ondataavailable = e=>{ if(e.data && e.data.size) rec.chunks.push(e.data); }; mr.start(1000); z.rec = rec;
-    rec.timer = setInterval(()=>{ const t = document.getElementById('neRecT'); if(t) t.textContent = '● ' + fmtDur((Date.now() - rec.t0) / 1000); }, 1000);
+    rec.timer = setInterval(()=>{ const t = document.getElementById('neRecT'); if(t) t.textContent = '● ' + fmtChrono((Date.now() - rec.t0) / 1000); }, 1000);
     toast('Enregistrement en cours : ce que tu écris est relié au son. Touche à nouveau le bouton rouge pour arrêter.'); inkUpdateUI();
   }catch(e){ toast('Autorise le micro pour enregistrer le cours.'); }
 }
@@ -5840,7 +5907,7 @@ async function inkRecStop(){
     await recPut(rec.id, blob);
     const saved = await updateItem(z.item.id, it=>{ it.payload.recs = (it.payload.recs || []).concat({ id:rec.id, t:rec.t0, d:dur, m:rec.mime }); return it; });
     if(saved && ink){ ink.item = saved; if(state.notes) state.notes.item = saved; }
-    toast('Enregistrement gardé sur cet appareil (' + fmtDur(dur) + ').');
+    toast('Enregistrement gardé sur cet appareil (' + fmtChrono(dur) + ').');
   }catch(e){ toast('Enregistrement impossible à sauvegarder : ' + (e.message || 'erreur')); }
 }
 async function inkHear(recId, t){
@@ -5854,7 +5921,7 @@ async function inkHear(recId, t){
 function openRecs(){
   const z = ink; if(!z) return; const recs = z.item.payload.recs || [];
   openModal('Enregistrements audio de cette note',
-    (recs.length ? '<div class="fm-list">'+recs.map(r=>'<div class="fm-row"><span>'+esc(new Date(r.t).toLocaleString('fr', { day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' }))+'<br><small>'+fmtDur(r.d)+'</small></span><button class="btn sm" data-act="rec-play" data-id="'+esc(r.id)+'">▶ Écouter</button><button class="btn sm ghost" data-act="rec-del" data-id="'+esc(r.id)+'" aria-label="Supprimer">'+ICON.trash+'</button></div>').join('')+'</div>' : '<p class="hint">Aucun enregistrement pour cette note.</p>')+
+    (recs.length ? '<div class="fm-list">'+recs.map(r=>'<div class="fm-row"><span>'+esc(new Date(r.t).toLocaleString('fr', { day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' }))+'<br><small>'+fmtChrono(r.d)+'</small></span><button class="btn sm" data-act="rec-play" data-id="'+esc(r.id)+'">▶ Écouter</button><button class="btn sm ghost" data-act="rec-del" data-id="'+esc(r.id)+'" aria-label="Supprimer">'+ICON.trash+'</button></div>').join('')+'</div>' : '<p class="hint">Aucun enregistrement pour cette note.</p>')+
     '<p class="hint">Touche le bouton rouge en haut pour enregistrer le cours. Ensuite, sélectionne ce que tu as écrit avec le lasso : « ▶ Écouter » rejoue le son à ce moment. <b>L\'audio reste sur cet appareil</b> (il n\'est pas synchronisé).</p>', '', null);
 }
 async function inkBlank(land){
@@ -6655,10 +6722,13 @@ function renderQuiz(){
     const defMin = z.examMin || Math.min(90, Math.max(5, Math.ceil(all.length * 0.75)));
     const minOpts = [5,10,15,20,30,45,60,90]; const selMin = minOpts.find(m=>m>=defMin) || 90;
     const examOpts = minOpts.map(m=>'<option value="'+m+'"'+(m===selMin?' selected':'')+'>'+m+' min</option>').join('');
+    const nbS = it.notebook ? nbStartHTML() : null;
     html += '<h2 class="view-title">'+esc(it.title)+'</h2>'+
+    (nbS ? '<p class="hint">Une question sort du carnet après 3 bonnes réponses, à des jours différents.</p>' : '')+
     '<div class="qstart"><div class="stats"><div class="stat"><b>'+all.length+'</b>question'+(all.length>1?'s':'')+'</div>'+
     (st.attempts ? '<div class="stat"><b>'+st.best+' %</b>meilleur score</div><div class="stat"><b>'+st.attempts+'</b>essai'+(st.attempts>1?'s':'')+'</div>' : '')+
     (wrong.length ? '<div class="stat"><b>'+wrong.length+'</b>à retravailler</div>' : '')+'</div>'+
+    (nbS ? '<div class="row" style="justify-content:flex-start;margin-top:12px">'+nbS.buttons+'</div><details class="nb-opt"><summary>Options</summary>' : '')+
     '<div class="checks">'+
       '<label><input type="checkbox" id="qShuffle"'+(z.shuffle?' checked':'')+'> Mélanger l\'ordre des questions</label>'+
       '<label><input type="checkbox" id="qShuffleOpts"'+(z.shuffleOpts?' checked':'')+'> Mélanger l\'ordre des réponses</label>'+
@@ -6668,13 +6738,13 @@ function renderQuiz(){
     '<div class="checks"><label><input type="checkbox" id="qExam"'+(z.exam?' checked':'')+'> Mode examen : chronométré, correction à la fin</label>'+
     '<label>Durée <select class="txt" id="qExamMin" style="width:auto">'+examOpts+'</select></label></div>'+
     '<p class="hint">En mode inversé, les questions avec image restent affichées normalement.</p>'+
-    '<div class="row" style="justify-content:flex-start"><button class="btn primary" data-act="quiz-start">Commencer le quiz</button>'+
+    '<div class="row" style="justify-content:flex-start">'+(nbS ? '' : '<button class="btn primary" data-act="quiz-start">Commencer le quiz</button>')+
     (wrong.length ? '<button class="btn" data-act="quiz-wrong">Refaire mes erreurs ('+wrong.length+')</button>' : '')+
-    '<button class="btn" data-act="quiz-cards">Réviser en cartes</button></div></div>';
+    '<button class="btn" data-act="quiz-cards">Réviser en cartes</button></div>'+(nbS ? '</details>' : '')+'</div>'+(nbS ? nbS.list : '');
   }else if(z.phase==='play'){
     const q = z.qs[z.pos], total = z.qs.length, done = z.pos + (z.picked!==null ? 1 : 0), last = z.pos===total-1;
     html += '<div class="progress" aria-hidden="true"><div style="width:'+(done/total*100)+'%"></div></div>'+
-    '<p class="qcount">Question '+(z.pos+1)+' sur '+total+(q._reverse?' · inversée':'')+(q.star?' · ⭐ prioritaire':'')+(z.exam?' · <b class="clock" id="examClock"></b>':'')+'</p>'+imgHTML(q.image, q.imageMark)+'<h2 class="qtext">'+esc(q.question)+'</h2><div class="opts">'+
+    '<p class="qcount">Question '+(z.pos+1)+' sur '+total+(q._reverse?' · inversée':'')+(q.star?' · ⭐ prioritaire':'')+(it.notebook && !z.exam ? ' · carnet '+(z.picked!==null && z.nb && !z.nb.after ? NB_GOAL : nbC(nbEntry(q)))+'/'+NB_GOAL : '')+(z.exam?' · <b class="clock" id="examClock"></b>':'')+'</p>'+imgHTML(q.image, q.imageMark)+'<h2 class="qtext">'+esc(q.question)+'</h2><div class="opts">'+
     q.options.map((o,i)=>{
       let cls='opt'; if(z.picked!==null){ if(z.exam) cls += i===z.picked?' sel' : ' dim'; else cls += i===q.answer?' good' : i===z.picked?' bad' : ' dim'; }
       return '<button class="'+cls+'" data-act="pick" data-i="'+i+'"'+(z.picked!==null?' disabled':'')+'><span class="key">'+'ABCDEF'[i]+'</span><span>'+esc(o)+'</span></button>';
@@ -6684,7 +6754,7 @@ function renderQuiz(){
     }else if(z.picked!==null){
       const ok = z.picked===q.answer;
       html += '<div class="fb '+(ok?'ok':'ko')+'" role="status"><strong>'+(ok?'Bien joué !':'Pas tout à fait.')+'</strong>'+
-        (!ok ? 'Bonne réponse : '+esc(q.options[q.answer])+'. ' : '')+esc(q.explanation)+
+        (!ok ? 'Bonne réponse : '+esc(q.options[q.answer])+'. ' : '')+esc(q.explanation)+nbLineHTML(z.nb)+
         (q.note ? '<div class="qnote">Note : '+esc(q.note)+'</div>' : '')+'</div>'+
         (canNoteQ(q) ? noteBoxHTML(q.note, z.noteOpen, 'quiz') : '')+
         '<button class="btn primary" data-act="next">'+(last?'Voir le résultat':'Question suivante')+'</button>';
@@ -6698,7 +6768,7 @@ function renderQuiz(){
       examLine+'<p class="meta">'+okN+' bonne'+(okN>1?'s':'')+' réponse'+(okN>1?'s':'')+' sur '+n+' · '+fmtDur(z.dur)+'</p>'+
       '<div class="row" style="margin-top:16px">'+
       (wrong.length?'<button class="btn primary" data-act="quiz-retry">Refaire les erreurs ('+wrong.length+')</button><button class="btn" data-act="quiz-err-cards">Réviser mes erreurs en cartes</button>':'')+
-      '<button class="btn" data-act="quiz-again">Recommencer</button><button class="btn ghost" data-act="back">Bibliothèque</button></div>'+
+      '<button class="btn" data-act="quiz-again">'+(it.notebook ? 'Retour au carnet' : 'Recommencer')+'</button><button class="btn ghost" data-act="back">Bibliothèque</button></div>'+
       (wrong.length ? '<div class="review"><h3>À revoir</h3>'+wrong.map(r=>
         '<div class="rev"><b>'+esc(r.q.question)+'</b>'+(r.q.image ? '<span class="rev-img">'+ICON.image+' avec image</span>' : '')+
         '<div class="no">Ta réponse : '+(r.picked==null?'aucune (temps écoulé)':esc(r.q.options[r.picked]))+'</div><div class="yes">Bonne réponse : '+esc(r.q.options[r.q.answer])+'</div>'+
@@ -7395,6 +7465,7 @@ document.addEventListener('click', async e=>{
     case 'nt-print': { const z = state.notes; if(z) printNotes([z.item]); break; }
     case 'nt-claude': { const z = state.notes; if(z) openPrepClaude(z.item); break; }
     case 'pc-pdf': pcPdf(id); break;
+    case 'print-pdf': printPdf(el.dataset.name); break;
     case 'pc-txt': pcTxt(id); break;
     case 'pc-copy': pcCopy(); break;
     case 'backup-all': exportAll(); break;
@@ -7529,7 +7600,9 @@ document.addEventListener('click', async e=>{
     case 'syn-pdf': window.print(); break;
     case 'back': goLibrary(); break;
     case 'quiz-start': { readQuizOptions(); beginQuiz(quizPool(), true); break; }
-    case 'quiz-again': beginQuiz(quizPool(), !state.quiz.item.virtual); break;
+    case 'nb-due': { readQuizOptions(); let L = nbList().filter(x=>x.due).map(x=>x.q); if(state.quiz.starOnly){ const st = L.filter(q=>q.star); if(st.length) L = st; } beginQuiz(L, false); break; }
+    case 'nb-all': { readQuizOptions(); let L = nbList().map(x=>x.q); if(state.quiz.starOnly){ const st = L.filter(q=>q.star); if(st.length) L = st; } beginQuiz(L, false); break; }
+    case 'quiz-again': if(state.quiz.item.notebook){ openNotebook(); break; } beginQuiz(quizPool(), !state.quiz.item.virtual); break;
     case 'quiz-retry': beginQuiz(state.quiz.results.filter(r=>!r.ok).map(r=>r.q), false); break;
     case 'quiz-wrong': { readQuizOptions(); beginQuiz(wrongQuestions(state.quiz.item), false); break; }
     case 'quiz-cards': startCards(quizAsCards(state.quiz.item)); break;
