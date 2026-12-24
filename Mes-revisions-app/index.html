@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="app-version" content="3.20.2">
+<meta name="app-version" content="3.21.0">
 <title>Mes révisions</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icon-192.png">
@@ -659,7 +659,9 @@ a.btn{color:inherit;text-decoration:none}
 .ne.has-ref .ne-dp{overflow-x:auto;scrollbar-width:none}
 .sch-ref{position:fixed;left:0;top:0;bottom:0;width:var(--sref-w);background:#5f5f66;z-index:40;display:flex;flex-direction:column;border-right:3px solid var(--accent)}
 body.sch-ref-on .wrap{margin:0 0 0 var(--sref-w);max-width:calc(100% - var(--sref-w))}
-.sch-refbar{display:flex;justify-content:flex-end;margin:0 0 10px}
+.sch-refbar{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin:0 0 10px}
+/* v3.21.0 : schémas en noir et blanc. Seule l'image change ; flèches, repères et noms gardent leurs couleurs. */
+body.sch-bw .leg-cont img,body.sch-bw .sch-im img,body.sch-bw .pr-fig img{filter:grayscale(1)}
 .ne-ref{position:absolute;left:0;bottom:0;width:var(--ref-w);background:#5f5f66;z-index:9;display:flex;flex-direction:column;border-right:3px solid var(--accent)}
 .ne-ref-h{display:flex;align-items:center;gap:8px;padding:6px 10px;background:var(--surface);border-bottom:1px solid var(--line)}
 .ne-ref-h b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
@@ -966,7 +968,7 @@ svg.pen{display:block}
 'use strict';
 
 /* ---------- Utilitaires ---------- */
-const APP_VERSION = '3.20.2';
+const APP_VERSION = '3.21.0';
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1045,6 +1047,17 @@ function cycleTheme(){
 }
 function themeLabel(){ const t = getTheme(); return t==='light' ? 'Thème : clair' : t==='dark' ? 'Thème : sombre' : 'Thème : système'; }
 applyTheme(getTheme());
+/* v3.21.0 : schémas en noir et blanc, réglage gardé sur cet appareil. On ne redessine pas l'écran : une réponse en cours n'est pas perdue. */
+const SCH_BW_KEY = 'revisions:schbw';
+function schBwOn(){ return document.body.classList.contains('sch-bw'); }
+function schBwLabel(){ return schBwOn() ? 'En couleur' : 'Noir et blanc'; }
+function schBwBtn(){ return '<button class="btn sm" data-act="sch-bw">'+schBwLabel()+'</button>'; }
+function schBwToggle(){
+  const on = document.body.classList.toggle('sch-bw');
+  try{ localStorage.setItem(SCH_BW_KEY, on ? '1' : '0'); }catch(e){}
+  $$('[data-act="sch-bw"]').forEach(b=>{ b.textContent = schBwLabel(); });
+}
+try{ if(localStorage.getItem(SCH_BW_KEY) === '1') document.body.classList.add('sch-bw'); }catch(e){}
 
 /* ---------- Stockage ---------- */
 function lsRead(){ try{ const r=localStorage.getItem(LS_KEY); const a=r?JSON.parse(r):[]; return Array.isArray(a)?a:[]; }catch(e){ return []; } }
@@ -2831,7 +2844,7 @@ function normSchema(o, course){
 function schemaImg(it, marksHTML, extra){
   const data = state.imgCache[it.payload.image];
   if(!data) return '<div class="qimg-wrap"><p class="hint">Image indisponible sur cet appareil.</p></div>';
-  return '<div class="qimg-wrap"><div class="qimg big"'+(extra||'')+'><img src="'+data+'" alt="Schéma à légender">'+marksHTML+'</div></div>';
+  return '<div class="qimg-wrap sch-im"><div class="qimg big"'+(extra||'')+'><img src="'+data+'" alt="Schéma à légender">'+marksHTML+'</div></div>';
 }
 function startSchema(it){ state.view = 'schema'; state.schema = { item:it, phase:'start', tab:'view', hide:false, rev:{}, typed:schMode()==='typed', oral:schMode()==='oral', order:[], pos:0, results:[], answered:false, verdict:null, opts:[], full:true }; renderSchema(); }
 function schBegin(order, full){
@@ -2845,7 +2858,7 @@ function schPrepare(){
 }
 function renderSchema(){
   const z = state.schema, it = z.item, labels = it.payload.labels; z.shownAt = Date.now();
-  let h = viewHeader(it, z.phase==='start') + '<main class="quiz'+(z.phase==='start' && z.tab==='view' ? ' wide' : '')+'"><div class="sch-refbar"><button class="btn sm'+(state.schRef ? ' primary' : '')+'" data-act="sch-ref">'+(state.schRef ? 'Fermer le cours' : 'Cours à côté')+'</button></div>';
+  let h = viewHeader(it, z.phase==='start') + '<main class="quiz'+(z.phase==='start' && z.tab==='view' ? ' wide' : '')+'"><div class="sch-refbar">'+schBwBtn()+'<button class="btn sm'+(state.schRef ? ' primary' : '')+'" data-act="sch-ref">'+(state.schRef ? 'Fermer le cours' : 'Cours à côté')+'</button></div>';
   if(z.phase==='start'){
     const st = it.stats || {};
     h += '<h2 class="view-title">'+esc(it.title)+'</h2><div class="tabs" role="tablist"><button class="'+(z.tab==='view'?'on':'')+'" data-act="sch-tab" data-tab="view">Voir le schéma</button><button class="'+(z.tab==='train'?'on':'')+'" data-act="sch-tab" data-tab="train">S\'entraîner</button></div>';
@@ -6675,7 +6688,7 @@ function schLegendOpenFull(){
   const it = z.item, data = state.imgCache[it.payload.image]; if(!data) return;
   z.big = true;
   const ov = document.createElement('div'); ov.id = 'legFull'; ov.className = 'leg-full';
-  ov.innerHTML = '<div class="leg-full-bar"><b class="leg-full-title">'+esc(it.title)+'</b><label class="checks-l"><input type="checkbox" id="legHideF"'+(z.hide?' checked':'')+'> Masquer les noms</label><button class="btn sm'+(z.adjust?' on':'')+'" data-act="leg-adjust">'+ICON.move+'<span>'+(z.adjust?'Terminer le réglage':'Déplacer les flèches')+'</span></button><span id="legAddWrapF"'+(z.adjust?'':' hidden')+'>'+schAddBarHTML(z,'legAddSelF')+'</span><button class="btn sm" data-act="leg-close">'+ICON.close+'<span>Fermer</span></button></div>'+
+  ov.innerHTML = '<div class="leg-full-bar"><b class="leg-full-title">'+esc(it.title)+'</b><label class="checks-l"><input type="checkbox" id="legHideF"'+(z.hide?' checked':'')+'> Masquer les noms</label><button class="btn sm'+(z.adjust?' on':'')+'" data-act="leg-adjust">'+ICON.move+'<span>'+(z.adjust?'Terminer le réglage':'Déplacer les flèches')+'</span></button><span id="legAddWrapF"'+(z.adjust?'':' hidden')+'>'+schAddBarHTML(z,'legAddSelF')+'</span>'+schBwBtn()+'<button class="btn sm" data-act="leg-close">'+ICON.close+'<span>Fermer</span></button></div>'+
     '<div class="leg-full-body"><div class="leg-wrapF" id="legWrapF"><div class="leg-cont" id="legContF"><img src="'+data+'" alt="Schéma légendé"></div><ol class="leg-list" id="legListF"></ol></div></div>';
   document.body.appendChild(ov); document.body.style.overflow = 'hidden';
   schLegendLayout();
@@ -6744,7 +6757,7 @@ function renderQuiz(){
   }else if(z.phase==='play'){
     const q = z.qs[z.pos], total = z.qs.length, done = z.pos + (z.picked!==null ? 1 : 0), last = z.pos===total-1;
     html += '<div class="progress" aria-hidden="true"><div style="width:'+(done/total*100)+'%"></div></div>'+
-    '<p class="qcount">Question '+(z.pos+1)+' sur '+total+(q._reverse?' · inversée':'')+(q.star?' · ⭐ prioritaire':'')+(it.notebook && !z.exam ? ' · carnet '+(z.picked!==null && z.nb && !z.nb.after ? NB_GOAL : nbC(nbEntry(q)))+'/'+NB_GOAL : '')+(z.exam?' · <b class="clock" id="examClock"></b>':'')+'</p>'+imgHTML(q.image, q.imageMark)+'<h2 class="qtext">'+esc(q.question)+'</h2><div class="opts">'+
+    '<p class="qcount">Question '+(z.pos+1)+' sur '+total+(q._reverse?' · inversée':'')+(q.star?' · ⭐ prioritaire':'')+(it.notebook && !z.exam ? ' · carnet '+(z.picked!==null && z.nb && !z.nb.after ? NB_GOAL : nbC(nbEntry(q)))+'/'+NB_GOAL : '')+(z.exam?' · <b class="clock" id="examClock"></b>':'')+'</p>'+(q._sch ? '<div class="sch-im">'+imgHTML(q.image, q.imageMark)+'</div>' : imgHTML(q.image, q.imageMark))+'<h2 class="qtext">'+esc(q.question)+'</h2><div class="opts">'+
     q.options.map((o,i)=>{
       let cls='opt'; if(z.picked!==null){ if(z.exam) cls += i===z.picked?' sel' : ' dim'; else cls += i===q.answer?' good' : i===z.picked?' bad' : ' dim'; }
       return '<button class="'+cls+'" data-act="pick" data-i="'+i+'"'+(z.picked!==null?' disabled':'')+'><span class="key">'+'ABCDEF'[i]+'</span><span>'+esc(o)+'</span></button>';
@@ -7470,6 +7483,7 @@ document.addEventListener('click', async e=>{
     case 'pc-copy': pcCopy(); break;
     case 'backup-all': exportAll(); break;
     case 'ref-pick': closeModal(); if(ink) inkRefOpen(id); break;
+    case 'sch-bw': schBwToggle(); break;
     case 'sch-ref': if(state.schRef){ schRefClose(); renderSchema(); } else schRefChoose(); break;
     case 'sch-ref-pick': closeModal(); schRefOpen(id); break;
     case 'sch-refx': schRefClose(); renderSchema(); break;

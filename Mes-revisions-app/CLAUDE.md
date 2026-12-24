@@ -1,0 +1,63 @@
+# Mes révisions : fiche de l'appli (pour Claude)
+
+Écrite le 22/12/2026 à partir du code de la version 3.20.2, complétée pour la 3.21.0 (24/12/2026). Les numéros de ligne bougent : chercher le nom de la fonction.
+Ce dossier est copié dans un dépôt GitHub public : aucune information personnelle ici.
+
+## Fichiers
+- `index.html` (2 Mo) : toute l'appli. CSS lignes 16-910, pdf.js en texte (lignes 941 et 963, énormes : ne jamais les afficher), code JS de 964 à la fin, dans une seule fonction. `state` n'est donc pas accessible depuis la console.
+- `sw.js` : mise à jour, réseau d'abord. `VERSION` doit être égal à `APP_VERSION` dans `index.html`.
+- `firebase-config.js`, `firestore.rules`, `manifest.webmanifest`, `icons/`, `GUIDE-INSTALLATION.md`.
+- Pour lire le code : `sed -n A,Bp index.html | cut -c1-500` (certaines lignes sont très longues).
+
+## Règles pour modifier
+1. Faire une copie de sauvegarde hors de ce dossier, changer le code, monter ensemble `APP_VERSION`, la balise `app-version` (ligne 6) et `VERSION`.
+2. Vérifier la syntaxe, puis chercher les fonctions en double : tout est dans la même portée, donc la dernière définition gagne sans aucune erreur.
+3. Mise en ligne = envoyer les fichiers sur GitHub (connexion faite par la personne). Les données ne sont jamais dans le dépôt.
+4. Un bouton = `data-act="..."` dans le HTML et un `case` dans le grand `switch` de la section « Événements ».
+5. `window.print()` doit partir directement d'un clic, sinon le Mac le bloque.
+
+## Données
+Élément : `{id, type, title, course (= dossier), chap (= chapitre), createdAt, payload, meta}`, plus `progress`, `stats`, `wrong`, `checked`, `imp`.
+
+| type | contenu | limites à l'import |
+|---|---|---|
+| quiz | `questions` : question, options, answer (à partir de 0), explanation, star, image | 120 questions, 2 à 6 options, explication 700 caractères |
+| flashcards | `cards` : front, back, note, group, star, image | 300 cartes |
+| schema | `image`, `labels` : label, x, y (0 à 1), note, color, more, poly, y2 (zone) | 60 légendes, note 300 caractères |
+| mindmap | `root` | 500 nœuds |
+| synthese | `sections` | 40 sections |
+| notes | `pages` (images), `ink`, `imgs`, `recs`, `imp`, `tpl` | 300 pages |
+
+- **Piège :** la bibliothèque n'affiche pas le type `synthese`. Ce que l'appli appelle « Synthèse » à l'écran est du type `notes` (pages en image, venant d'un PDF). `kind:'cours'` le range dans « Prendre des notes ».
+- **Import :** `"chap":"Ostéologie"` range dans le chapitre. Un élément du même type et du même nom est ignoré, même dans un autre dossier : pour remplacer, supprimer l'ancien d'abord (sa progression est perdue).
+- Images et écriture : dans IndexedDB `revisions-img` ; l'élément ne garde que l'identifiant. Enregistrer par `updateItem(id, fn)`, `addNewItem`, `removeItem`.
+- Compte : Firebase, `users/{uid}/data`, `images`, `meta/exams`. Les gros fichiers sont coupés en morceaux.
+- La recherche de « Mes révisions » ne lit pas le contenu des pages d'une synthèse (seulement titre et dossier).
+
+## Comment l'appli fait réviser
+- **Cartes et structures de schéma :** niveaux 0 à 4, retour après 0, 1, 3, 7, 21 jours. Acquis à partir du niveau 3. Une erreur remet à 0.
+- **Structures « à revoir » :** seulement celles déjà travaillées. Pour les cartes, les nouvelles comptent aussi.
+- **Carnet d'erreurs (quiz) :** une question ratée sort après 3 bonnes réponses à des jours différents (retour après 1 puis 3 jours).
+- **Score d'un quiz :** enregistré seulement si le quiz est fait en entier ; chaque réponse est gardée tout de suite pour le carnet.
+- **Schéma :** écrire, choix multiples ou oral. Une petite faute de frappe est acceptée selon la longueur du mot ; les réponses séparées par « / » ou « ou » sont acceptées. À 100 %, le schéma suivant est proposé.
+- **Examen blanc :** quiz, schémas et cartes mélangés, chronomètre, correction à la fin.
+- **Examens :** nom, date, un dossier ; calcule un objectif par jour.
+
+## Schémas : placement des flèches
+- Point = bout de la flèche. Le poser sur la structure, jamais sur l'ancien emplacement du nom.
+- Image normale : noms à gauche si x < 0,5, sinon à droite, puis l'appli échange pour éviter les croisements. Image très large (rapport 1,5 ou plus, sans zone) : noms au-dessus et en dessous.
+- Fenêtre étroite (moins de 560 px) : numéros au lieu de flèches.
+- **Noir et blanc** (3.21.0) : `schBwToggle` ajoute la classe `sch-bw` à `body` (filtre CSS sur l'image seule, flèches en couleur). Gardé par appareil dans `revisions:schbw`.
+- Toujours regarder le résultat dans l'appli avant de dire que c'est bon.
+
+## Notes manuscrites (`ink...`)
+- Page de 1000 unités de large ; coordonnées des traits multipliées par 10. Enregistrement automatique après 2,5 s sans écrire.
+- Chaque enregistrement crée un nouveau fichier d'écriture ; l'ancien va dans l'historique. Ne jamais écrire une page vide par-dessus une écriture non chargée.
+- Partie la plus fragile (Apple Pencil sur iPad) : ne pas y toucher sans demande, et le test final se fait sur l'iPad.
+
+## Défauts connus, pas corrigés
+- `setTab` existe deux fois : sans effet visible, car l'onglet « Générer ici » n'est jamais affiché.
+- Durées : `fmtDur` prend des millisecondes (« 5 min 00 s »), `fmtChrono` des secondes (« 5:00 »). Ne pas leur redonner le même nom.
+
+## Parties seulement survolées
+Gestes et dessin de l'éditeur, mindmap, décodeur de termes, tableau périodique, lecture audio, fond d'écran, impression des schémas : les relire avant de les modifier.
