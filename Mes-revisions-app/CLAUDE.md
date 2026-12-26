@@ -1,6 +1,6 @@
 # Mes révisions : fiche de l'appli (pour Claude)
 
-Écrite le 22/12/2026 à partir du code de la version 3.20.2, complétée pour la 3.21.0 (24/12/2026). Les numéros de ligne bougent : chercher le nom de la fonction.
+Écrite le 22/12/2026 à partir du code de la version 3.20.2, complétée pour la 3.22.0 (26/12/2026). Les numéros de ligne bougent : chercher le nom de la fonction.
 Ce dossier est copié dans un dépôt GitHub public : aucune information personnelle ici.
 
 ## Fichiers
@@ -39,7 +39,8 @@ Ce dossier est copié dans un dépôt GitHub public : aucune information personn
 - **Structures « à revoir » :** seulement celles déjà travaillées. Pour les cartes, les nouvelles comptent aussi.
 - **Carnet d'erreurs (quiz) :** une question ratée sort après 3 bonnes réponses à des jours différents (retour après 1 puis 3 jours).
 - **Score d'un quiz :** enregistré seulement si le quiz est fait en entier ; chaque réponse est gardée tout de suite pour le carnet.
-- **Schéma :** écrire, choix multiples ou oral. Une petite faute de frappe est acceptée selon la longueur du mot ; les réponses séparées par « / » ou « ou » sont acceptées. À 100 %, le schéma suivant est proposé.
+- **Schéma :** écrire, choix multiples, oral (on se juge soi-même) ou vocal. Une petite faute de frappe est acceptée selon la longueur du mot ; les réponses séparées par « / » ou « ou » sont acceptées. À 100 %, le schéma suivant est proposé.
+- **Mode vocal des schémas** (3.22.0) : fonctions `schVoice...`, reconnaissance vocale du navigateur (`fr-FR`), micro lancé par un clic à chaque question. Accepte une des 5 propositions entendues ; un autre nom du même schéma, dit exactement, reste faux. « J'avais bon » = `sch-right`. Testé avec un faux micro seulement : à vérifier sur l'iPad.
 - **Examen blanc :** quiz, schémas et cartes mélangés, chronomètre, correction à la fin.
 - **Examens :** nom, date, un dossier ; calcule un objectif par jour.
 

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="app-version" content="3.21.0">
+<meta name="app-version" content="3.22.0">
 <title>Mes révisions</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icon-192.png">
@@ -968,7 +968,7 @@ svg.pen{display:block}
 'use strict';
 
 /* ---------- Utilitaires ---------- */
-const APP_VERSION = '3.21.0';
+const APP_VERSION = '3.22.0';
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1587,7 +1587,7 @@ function goLibrary(){
   const fo = document.getElementById('legFull'); if(fo){ fo.remove(); document.body.style.overflow = ''; }
   if(state.cards) fcFlush(state.cards);
   stopExamTimer();
-  state.home = false; state.view = 'library'; state.quiz = null; state.map = null; state.cards = null; state.edit = null; state.synth = null; state.pt = null; state.schema = null; state.notes = null; notesCloseFull(); state.sedit = null; state.dec = null;
+  schVoiceStop(); state.home = false; state.view = 'library'; state.quiz = null; state.map = null; state.cards = null; state.edit = null; state.synth = null; state.pt = null; state.schema = null; state.notes = null; notesCloseFull(); state.sedit = null; state.dec = null;
   render(); window.scrollTo(0,0);
 }
 function viewHeader(it, withEdit){
@@ -2846,7 +2846,7 @@ function schemaImg(it, marksHTML, extra){
   if(!data) return '<div class="qimg-wrap"><p class="hint">Image indisponible sur cet appareil.</p></div>';
   return '<div class="qimg-wrap sch-im"><div class="qimg big"'+(extra||'')+'><img src="'+data+'" alt="Schéma à légender">'+marksHTML+'</div></div>';
 }
-function startSchema(it){ state.view = 'schema'; state.schema = { item:it, phase:'start', tab:'view', hide:false, rev:{}, typed:schMode()==='typed', oral:schMode()==='oral', order:[], pos:0, results:[], answered:false, verdict:null, opts:[], full:true }; renderSchema(); }
+function startSchema(it){ state.view = 'schema'; state.schema = { item:it, phase:'start', tab:'view', hide:false, rev:{}, typed:schMode()==='typed', oral:schMode()==='oral', voice:schMode()==='voice', order:[], pos:0, results:[], answered:false, verdict:null, opts:[], full:true }; renderSchema(); }
 function schBegin(order, full){
   const z = state.schema; z.order = order.slice(); z.pos = 0; z.results = []; z.answered = false; z.verdict = null; z.phase = 'play'; z.full = full; z.t0 = Date.now();
   schPrepare(); renderSchema();
@@ -2857,7 +2857,7 @@ function schPrepare(){
   z.opts = shuffle([idx].concat(others.slice(0,3)));
 }
 function renderSchema(){
-  const z = state.schema, it = z.item, labels = it.payload.labels; z.shownAt = Date.now();
+  schVoiceStop(); const z = state.schema, it = z.item, labels = it.payload.labels; z.shownAt = Date.now();
   let h = viewHeader(it, z.phase==='start') + '<main class="quiz'+(z.phase==='start' && z.tab==='view' ? ' wide' : '')+'"><div class="sch-refbar">'+schBwBtn()+'<button class="btn sm'+(state.schRef ? ' primary' : '')+'" data-act="sch-ref">'+(state.schRef ? 'Fermer le cours' : 'Cours à côté')+'</button></div>';
   if(z.phase==='start'){
     const st = it.stats || {};
@@ -2868,7 +2868,8 @@ function renderSchema(){
       (st.attempts ? '<div class="stat"><b>'+st.best+' %</b>meilleur score</div><div class="stat"><b>'+st.attempts+'</b>essai'+(st.attempts>1?'s':'')+'</div>' : '')+'</div>'+
       schemaImg(it, schMarksHTML(labels, -1))+
       '<p class="hint">Un repère rouge « ? » s\'allume sur le schéma : trouve le nom de la structure.</p>'+
-      '<label class="lbl" for="schMode">Façon de répondre</label><select class="txt" id="schMode"><option value="typed"'+(z.typed?' selected':'')+'>Écrire la réponse</option><option value="choice"'+(!z.typed && !z.oral?' selected':'')+'>Choix multiples</option><option value="oral"'+(z.oral?' selected':'')+'>Oral : je réponds dans ma tête et je me juge</option></select>'+
+      '<label class="lbl" for="schMode">Façon de répondre</label><select class="txt" id="schMode"><option value="typed"'+(z.typed?' selected':'')+'>Écrire la réponse</option><option value="choice"'+(!z.typed && !z.oral && !z.voice?' selected':'')+'>Choix multiples</option><option value="oral"'+(z.oral?' selected':'')+'>Oral : je réponds dans ma tête et je me juge</option><option value="voice"'+(z.voice?' selected':'')+'>Vocal : je parle et l\'appli vérifie</option></select>'+
+      '<p class="hint">Vocal : il faut le micro et souvent internet. Ta voix peut être envoyée à Apple ou à Google pour être transcrite.</p>'+
       '<div class="row" style="justify-content:flex-start"><button class="btn primary" data-act="sch-start">Commencer<span class="kbd-e" aria-hidden="true"> ↵</span></button></div></div>';
     }
   }else if(z.phase==='play'){
@@ -2881,13 +2882,14 @@ function renderSchema(){
         if(!z.shown) h += '<div class="row" style="justify-content:flex-start"><button class="btn primary" data-act="sch-show">Voir le nom<span class="kbd-e" aria-hidden="true"> ↵</span></button></div>';
         else h += '<div class="fb" role="status"><strong>'+esc(l.label)+'</strong>'+(l.note ? ' '+esc(l.note) : '')+'</div><div class="row" style="justify-content:flex-start"><button class="btn" data-act="sch-miss">À revoir</button><button class="btn primary" data-act="sch-know">Je savais<span class="kbd-e" aria-hidden="true"> ↵</span></button></div>';
       }
+      else if(z.voice) h += '<p class="hint" id="schHeard" role="status">Touche « Parler », puis dis le nom.</p><div class="row" style="justify-content:flex-start"><button class="btn primary" id="schTalk" data-act="sch-talk">Parler</button><button class="btn" data-act="sch-skip">Je ne sais pas</button><button class="btn ghost" data-act="sch-write">Écrire plutôt</button></div>';
       else if(z.typed) h += '<input class="txt" id="schAns" placeholder="Ta réponse" autocomplete="off" autocapitalize="off" spellcheck="false"><div class="row" style="margin-top:12px;justify-content:flex-start"><button class="btn primary" data-act="sch-check">Valider<span class="kbd-e" aria-hidden="true"> ↵</span></button><button class="btn" data-act="sch-skip">Je ne sais pas</button></div>';
       else h += '<div class="opts">'+z.opts.map((k,j)=>'<button class="opt" data-act="sch-pick" data-i="'+k+'"><span class="key">'+'ABCD'[j]+'</span><span>'+esc(labels[k].label)+'</span></button>').join('')+'<button class="btn ghost sm" data-act="sch-skip" style="justify-self:start">Je ne sais pas</button></div>';
     }else{
       const v = z.verdict;
-      h += '<div class="fb '+(v.ok?'ok':'ko')+'" role="status"><strong>'+(v.ok ? (v.exact?'Bien joué !':'Correct (à une faute près).') : 'Pas tout à fait.')+'</strong>'+
-        (v.ok && v.exact ? '' : 'Réponse : '+esc(l.label)+'. ')+(l.note ? esc(l.note) : '')+'</div>'+
-        '<div class="row" style="justify-content:flex-start">'+(!v.ok && z.typed && !v.skipped ? '<button class="btn" data-act="sch-right">J\'avais juste</button>' : '')+
+      h += '<div class="fb '+(v.ok?'ok':'ko')+'" role="status"><strong>'+(v.ok ? (v.exact?'Bien joué !':z.voice?'Correct (mot très proche).':'Correct (à une faute près).') : 'Pas tout à fait.')+'</strong>'+
+        (v.ok && v.exact ? '' : 'Réponse : '+esc(l.label)+'. ')+(l.note ? esc(l.note) : '')+'</div>'+(z.voice && z.heard && !v.skipped ? '<p class="hint">J\'ai entendu : « '+esc(z.heard)+' »</p>' : '')+
+        '<div class="row" style="justify-content:flex-start">'+(!v.ok && z.voice && !v.skipped ? '<button class="btn" data-act="sch-right">J\'avais bon</button>' : '')+(!v.ok && z.typed && !v.skipped ? '<button class="btn" data-act="sch-right">J\'avais juste</button>' : '')+
         '<button class="btn primary" data-act="sch-next">'+(z.pos===total-1?'Voir le résultat':'Suivante')+'<span class="kbd-e" aria-hidden="true"> ↵</span></button></div>';
     }
   }else{
@@ -2908,6 +2910,54 @@ function schAnswer(ok, exact, given, skipped){
   const z = state.schema; if(!z || z.phase!=='play' || z.answered) return;
   z.answered = true; z.verdict = { ok, exact, skipped:!!skipped };
   z.results.push({ i:z.order[z.pos], ok, given:given||'' }); logActivity(1); renderSchema();
+}
+/* v3.22.0 : mode vocal. On parle, l'appli compare ce qu'elle a entendu au nom attendu ; « J'avais bon » corrige une mauvaise écoute. */
+let schVoice = null;
+function schVoiceSR(){ return window.SpeechRecognition || window.webkitSpeechRecognition || null; }
+function schVoiceStop(){ const d = schVoice; schVoice = null; if(d){ clearTimeout(d.timer); try{ d.rec.abort(); }catch(e){} } }
+/* Compare aussi sans les espaces : un mot rare est souvent coupé en deux par la reconnaissance vocale. */
+function schVoiceMatch(heard, label){
+  const r = answerMatches(heard, label); if(r.exact) return r;
+  const j = s=>stripArticle(s).replace(/\s+/g,''), g = j(normAns(heard)); if(!g) return r;
+  for(const alt of answerAlternatives(label)) if(j(alt) === g) return { ok:true, exact:true };
+  return r;
+}
+/* list : ce que la reconnaissance propose, du plus probable au moins probable. Un autre nom du même schéma, dit exactement, reste faux. */
+function schVoiceJudge(list, labels, idx){
+  const label = labels[idx].label; let near = null;
+  for(const t of list){ const r = schVoiceMatch(t, label); if(r.exact) return { ok:true, exact:true, heard:t }; if(r.ok && !near) near = t; }
+  const other = labels.some((l,i)=>i!==idx && list[0] && schVoiceMatch(list[0], l.label).exact);
+  return near && !other ? { ok:true, exact:false, heard:near } : { ok:false, exact:false, heard:list[0] || '' };
+}
+function schVoiceTalk(){
+  const z = state.schema; if(!z || !z.voice || z.phase!=='play' || z.answered) return;
+  const say = t=>{ const p = document.getElementById('schHeard'); if(p) p.textContent = t; };
+  const btn = t=>{ const b = document.getElementById('schTalk'); if(b) b.textContent = t; };
+  if(schVoice){ const d0 = schVoice; btn('Un instant…'); try{ d0.rec.stop(); }catch(e){} clearTimeout(d0.timer); d0.timer = setTimeout(()=>d0.end(), 1500); return; }
+  const SR = schVoiceSR(); if(!SR){ toast('Le mode vocal n\'est pas disponible ici : essaie Safari ou Chrome.'); return; }
+  try{ if('speechSynthesis' in window) speechSynthesis.cancel(); }catch(e){}
+  const rec = new SR(); rec.lang = 'fr-FR'; rec.continuous = false; rec.interimResults = true; rec.maxAlternatives = 5;
+  const d = schVoice = { rec, list:[], err:'', timer:0, end:null };
+  d.end = ()=>{
+    if(schVoice !== d) return; schVoiceStop();
+    if(state.schema !== z || state.view !== 'schema' || z.answered) return;
+    if(d.list.length){ const r = schVoiceJudge(d.list, z.item.payload.labels, z.order[z.pos]); z.heard = r.heard; schAnswer(r.ok, r.exact, r.heard, false); return; }
+    btn('Parler');
+    say(/not-allowed|service/.test(d.err) ? 'Le micro est bloqué : autorise-le pour cette page, ou touche « Écrire plutôt ».' : d.err === 'network' ? 'Pas de connexion pour la reconnaissance vocale. Touche « Écrire plutôt ».' : d.err === 'audio-capture' ? 'Aucun micro trouvé. Touche « Écrire plutôt ».' : 'Je n\'ai rien entendu. Réessaie.');
+  };
+  rec.onresult = ev=>{
+    if(schVoice !== d) return;
+    const rs = Array.from(ev.results); if(!rs.length) return;
+    const n = Math.max(...rs.map(r=>r.length)), out = [];
+    for(let k = 0; k < n; k++){ const t = rs.map(r=>(r[k] || r[0]).transcript).join(' ').replace(/\s+/g,' ').trim(); if(t && !out.includes(t)) out.push(t); }
+    if(!out.length) return;
+    d.list = out; say('« ' + out[0] + ' »'); if(rs.every(r=>r.isFinal)) d.end();
+  };
+  rec.onerror = ev=>{ d.err = ev.error || 'erreur'; };
+  rec.onend = d.end;
+  try{ rec.start(); }catch(e){ schVoiceStop(); say('Impossible de lancer le micro. Réessaie.'); return; }
+  d.timer = setTimeout(()=>{ try{ rec.stop(); }catch(e){} d.timer = setTimeout(d.end, 1500); }, 15000);
+  btn('J\'ai fini'); say('Je t\'écoute…');
 }
 function schCheck(){ const z = state.schema; if(!z || z.answered) return; const inp = $('#schAns'); const given = inp ? inp.value : ''; const r = answerMatches(given, z.item.payload.labels[z.order[z.pos]].label); schAnswer(r.ok, r.exact, given, false); }
 function schPick(k){ const z = state.schema; if(!z || z.answered) return; const ok = k===z.order[z.pos]; schAnswer(ok, ok, ok?'':z.item.payload.labels[k].label, false); }
@@ -3748,7 +3798,7 @@ function srStep(old, good){
   const b = good ? Math.min(4, (old ? old.b : 0) + 1) : 0;
   return { b, d: good ? Date.now() + INTERVALS[b]*DAY : Date.now(), m: ((old && old.m) || 0) + (good ? 0 : 1) };
 }
-function schMode(){ try{ const m = localStorage.getItem('revisions:schmode'); return (m==='choice' || m==='oral') ? m : 'typed'; }catch(e){ return 'typed'; } }
+function schMode(){ try{ const m = localStorage.getItem('revisions:schmode'); return (m==='choice' || m==='oral' || m==='voice') ? m : 'typed'; }catch(e){ return 'typed'; } }
 
 /* ----- Structures à revoir (répétition espacée des schémas) ----- */
 function schStructs(items){
@@ -7580,8 +7630,10 @@ document.addEventListener('click', async e=>{
     case 'leg-close': schLegendCloseFull(); break;
     case 'sch-tab': { const z = state.schema; if(z){ z.tab = el.dataset.tab; renderSchema(); window.scrollTo(0,0); } break; }
     case 'leg-rev': { const z = state.schema; if(z && z.hide){ z.rev[el.dataset.i] = !z.rev[el.dataset.i]; schLegendLayout(); } break; }
-    case 'sch-start': { const sm = $('#schMode'); const z = state.schema; const mode = sm ? sm.value : 'typed'; z.typed = mode==='typed'; z.oral = mode==='oral'; try{ localStorage.setItem('revisions:schmode', mode); }catch(e){} schBegin(shuffle(z.item.payload.labels.map((l,k)=>k)), true); break; }
+    case 'sch-start': { const sm = $('#schMode'); const z = state.schema; const mode = sm ? sm.value : 'typed'; z.typed = mode==='typed'; z.oral = mode==='oral'; z.voice = mode==='voice'; if(z.voice && !schVoiceSR()){ toast('Le mode vocal n\'est pas disponible ici : essaie Safari ou Chrome.'); break; } try{ localStorage.setItem('revisions:schmode', mode); }catch(e){} schBegin(shuffle(z.item.payload.labels.map((l,k)=>k)), true); break; }
     case 'sch-check': schCheck(); break;
+    case 'sch-talk': schVoiceTalk(); break;
+    case 'sch-write': { const z = state.schema; if(z && z.voice && !z.answered){ z.voice = false; z.typed = true; renderSchema(); } break; }
     case 'sch-show': { const z = state.schema; if(z){ z.shown = true; renderSchema(); } break; }
     case 'sch-know': { const z = state.schema; if(z && z.oral && !z.answered){ schAnswer(true, true, '', false); schNext(); } break; }
     case 'sch-miss': { const z = state.schema; if(z && z.oral && !z.answered){ schAnswer(false, false, '', true); schNext(); } break; }
