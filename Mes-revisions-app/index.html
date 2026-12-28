@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="app-version" content="3.22.0">
+<meta name="app-version" content="3.22.1">
 <title>Mes révisions</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icon-192.png">
@@ -968,7 +968,7 @@ svg.pen{display:block}
 'use strict';
 
 /* ---------- Utilitaires ---------- */
-const APP_VERSION = '3.22.0';
+const APP_VERSION = '3.22.1';
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1142,7 +1142,10 @@ async function imgGet(id){
     if(v){ state.imgCache[id] = v; return v; }
   }catch(e){}
   if(state.imgCol){
-    try{ const sn = await state.imgCol.doc(id).get(); if(sn.exists){ let d = sn.data().data; const n = sn.data().n || 1; if(d && n > 1) d = await cloudJoin(id, d, n); if(d){ await imgPutLocal(id, d); return d; } } }catch(e){}
+    for(let k = 0; k < 2; k++){
+      if(k && !navigator.onLine) break;
+      try{ const sn = await state.imgCol.doc(id).get(k ? { source:'server' } : undefined); if(sn.exists){ let d = sn.data().data; const n = sn.data().n || 1; if(d && n > 1) d = await cloudJoin(id, d, n); if(d){ await imgPutLocal(id, d); return d; } } else if(!sn.metadata || !sn.metadata.fromCache) break; }catch(e){}
+    }
   }
   return null;
 }
@@ -1177,7 +1180,16 @@ async function histPurge(){
 }
 function histDate(t){ try{ return new Date(t).toLocaleString('fr-FR', { day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' }); }catch(e){ return ''; } }
 function histAgo(t){ const m = Math.round((Date.now() - t) / 60000); if(m < 1) return 'à l\'instant'; if(m < 60) return 'il y a ' + m + ' min'; const hh = Math.round(m / 60); if(hh < 24) return 'il y a ' + hh + ' h'; const d = Math.round(hh / 24); return 'il y a ' + d + ' jour' + (d > 1 ? 's' : ''); }
-async function preloadImages(ids){ await Promise.all(ids.map(imgGet)); }
+/* v3.22.1 : sur iPhone, Safari coupe l'appli si elle charge trop d'images à la fois. */
+const IS_PHONE = /iPhone|iPod/.test(navigator.userAgent);
+const LOAD_MSG = 'Chargement des images…';
+async function preloadImages(ids){
+  const miss = ids.filter(id=>id && !state.imgCache[id]); if(!miss.length) return;
+  const say = ()=>toast(LOAD_MSG), t = setTimeout(say, 400), iv = setInterval(say, 3000); let k = 0;
+  const worker = async ()=>{ while(k < miss.length) await imgGet(miss[k++]); };
+  try{ await Promise.all(IS_PHONE ? [worker(), worker(), worker()] : miss.map(imgGet)); }
+  finally{ clearTimeout(t); clearInterval(iv); const el = $('#toast'); if(el && el.textContent === LOAD_MSG) el.classList.remove('show'); }
+}
 function imageIds(it){
   if(it.type==='notes') return (it.payload.pages || []).filter(p=>p && !/^data:/.test(p)).concat(Object.keys(it.payload.ink || {}).map(k=>it.payload.ink[k]).filter(Boolean), (it.payload.imgs || []).filter(Boolean));
   if(it.type==='schema') return it.payload.image && !/^data:/.test(it.payload.image) ? [it.payload.image] : [];
@@ -6591,9 +6603,9 @@ async function prepareOffline(silent){
   if(!navigator.onLine){ if(!silent) toast('Il faut du réseau pour préparer le hors ligne.'); return; }
   prepBusy = true;
   try{
-    const ids = [], seen = {}; state.items.forEach(it=>{ imageIds(it).forEach(id=>{ if(!seen[id]){ seen[id] = 1; ids.push(id); } }); });
+    const ids = [], seen = {}; state.items.forEach(it=>{ if(IS_PHONE && it.type === 'notes') return; imageIds(it).forEach(id=>{ if(!seen[id]){ seen[id] = 1; ids.push(id); } }); });
     const have = await imgLocalKeys(), missing = ids.filter(id=>!have.has(id));
-    if(!missing.length){ if(!silent) toast('Tout est déjà prêt hors ligne : ' + plural(state.items.length, 'élément') + '.'); return; }
+    if(!missing.length){ if(!silent) toast(IS_PHONE ? 'Schémas, quiz et cartes : tout est déjà prêt hors ligne.' : 'Tout est déjà prêt hors ligne : ' + plural(state.items.length, 'élément') + '.'); return; }
     if(!silent) toast('Préparation hors ligne : ' + missing.length + ' fichiers à télécharger…');
     let done = 0, fail = 0, bytes = 0, lastT = 0, ci = 0; const t0 = Date.now(), chunks = [];
     for(let i = 0; i < missing.length; i += 8) chunks.push(missing.slice(i, i + 8));
@@ -6610,7 +6622,7 @@ async function prepareOffline(silent){
       progress();
     };
     const worker = async ()=>{ while(ci < chunks.length && navigator.onLine){ await fetchChunk(chunks[ci++]); } };
-    await Promise.all([worker(), worker(), worker(), worker()]);
+    await Promise.all(IS_PHONE ? [worker()] : [worker(), worker(), worker(), worker()]);
     if(!silent){
       if(!navigator.onLine && done + fail < missing.length) toast('Réseau perdu : ' + done + ' fichiers enregistrés sur ' + missing.length + '. Relance quand le réseau revient.');
       else toast('Prêt hors ligne : ' + done + ' fichiers enregistrés (' + Math.max(1, Math.round(bytes / 1048576)) + ' Mo)' + (fail ? ', ' + fail + ' introuvable' + (fail > 1 ? 's' : '') : '') + '.');
@@ -6619,7 +6631,7 @@ async function prepareOffline(silent){
   finally{ prepBusy = false; }
 }
 function prepareOfflineAuto(){
-  if(state._prepAuto) return; state._prepAuto = true;
+  if(IS_PHONE || state._prepAuto) return; state._prepAuto = true;
   setTimeout(()=>{ const c = navigator.connection; if(c && (c.saveData || c.type === 'cellular')) return; prepareOffline(true); }, 8000);
 }
 /* ================= v3.10.2 : supprimer plusieurs dossiers d'un coup ================= */
