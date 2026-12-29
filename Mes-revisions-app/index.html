@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="app-version" content="3.22.1">
+<meta name="app-version" content="3.23.0">
 <title>Mes révisions</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icon-192.png">
@@ -456,6 +456,13 @@ textarea.txt.outline{min-height:320px;line-height:1.6}
   .print-sheet .syn-sec{break-inside:avoid;page-break-inside:avoid}
 }
 
+/* ---- v3.23.0 : défis de vecteurs ---- */
+#vecBox{--vc-path:var(--blue);--vc-sum:var(--violet);--vc-sel:#d85a30;max-width:680px;margin:14px auto 0}
+#vecBox .btn[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft)}
+.vc-ch{margin-top:14px;min-height:36px}.vc-v{text-decoration:overline}
+.vc-svg{display:block;width:100%;max-height:58vh;margin:8px auto 0;user-select:none;-webkit-user-select:none}
+.vc-p{cursor:pointer}.vc-t{font:600 16px var(--font);fill:var(--ink)}.vc-hit{cursor:grab;touch-action:none}
+.vc-msg{text-align:center;margin:0 0 12px;min-height:56px}
 /* ---- v2.9 : schémas, décodeur, réponses écrites ---- */
 .badge.schema{--c:var(--good)}
 .qimg.big img{max-height:560px}
@@ -968,7 +975,7 @@ svg.pen{display:block}
 'use strict';
 
 /* ---------- Utilitaires ---------- */
-const APP_VERSION = '3.22.1';
+const APP_VERSION = '3.23.0';
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1591,6 +1598,7 @@ function render(){
   else if(state.view==='notes') renderNotes();
   else if(state.view==='sedit') renderSchemaEdit();
   else if(state.view==='decoder') renderDecoder();
+  else if(state.view==='vec') renderVec();
   else renderMapShell();
 }
 function goLibrary(){
@@ -1772,6 +1780,7 @@ function renderResults(){
     '<button class="btn sm" data-act="folder-new">'+ICON.folder+'<span>Nouveau dossier</span></button>'+
     '<button class="btn sm" data-act="folders-manage">'+ICON.trash+'<span>Supprimer des dossiers</span></button>'+
     '<button class="btn sm" data-act="ptable">'+ICON.table+'<span>Tableau périodique</span></button>'+
+    '<button class="btn sm" data-act="vec-open">'+svg('<path d="M4 20L19 5M11 5h8v8"/>')+'<span>Défis de vecteurs</span></button>'+
     '<button class="btn sm" data-act="notes-new">'+ICON.edit+'<span>Importer mes synthèses</span></button>'+
     '<button class="btn sm" data-act="sch-new">'+ICON.image+'<span>Nouveau schéma à légender</span></button>'+
     '<button class="btn sm" data-act="dec-open">'+ICON.book+'<span>Décodeur de termes</span></button>'+
@@ -3319,6 +3328,94 @@ function decGloss(seg){
   const s = seg.parts.filter(p=>p.e && p.e.t==='S').map(p=>p.e.m), r = seg.parts.filter(p=>p.e && p.e.t==='R').map(p=>p.e.m), pre = seg.parts.filter(p=>p.e && p.e.t==='P').map(p=>p.e.m);
   return s.concat(r).concat(pre).join(' + ');
 }
+/* ---------- Défis de vecteurs (v3.23.0) : placer 6 à 8 vecteurs bout à bout sur un cube ----------
+   Tout est enfermé dans vecStart : les noms courts (P, K, draw…) ne sortent pas de cette fonction. */
+function openVec(){ state.view = 'vec'; renderVec(); window.scrollTo(0,0); }
+function renderVec(){
+  const old = document.getElementById('vecBox'); if(old) return; /* déjà affiché : ne pas effacer le défi en cours */
+  const mk = c => '<marker id="vcM'+c+'" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="var(--vc-'+c+')" stroke-width="1.5"/></marker>';
+  $('#app').innerHTML = '<header class="top slim"><button class="btn ghost sm" data-act="back">'+ICON.back+'<span>Bibliothèque</span></button></header>'+
+    '<main class="decv"><h2 class="view-title">Défis de vecteurs</h2><p class="meta">Place tous les vecteurs bout à bout en partant de A, puis relie le début à la fin.</p>'+
+    '<section class="st-box" id="vecBox"><div class="row"><button class="btn sm" data-vl="6">6 vecteurs</button><button class="btn sm" data-vl="7">7 vecteurs</button><button class="btn sm" data-vl="8">8 vecteurs</button><button class="btn sm" data-v="nw">Nouveau défi</button></div>'+
+    '<div class="row vc-ch" data-v="ch"></div>'+
+    '<svg class="vc-svg" data-v="s" viewBox="150 14 380 340" role="group" aria-label="Cube avec des points à relier"><defs>'+mk('path')+mk('sum')+mk('sel')+'</defs><g data-v="f"></g><g data-v="o" style="pointer-events:none"></g><g data-v="d"></g><g data-v="pts"></g></svg>'+
+    '<p class="vc-msg" data-v="m" aria-live="polite"></p>'+
+    '<div class="row"><button class="btn sm" data-v="hi">Indice</button><button class="btn sm" data-v="un">Annuler</button><button class="btn sm" data-v="rs">Recommencer</button><button class="btn sm" data-v="an">Voir la solution animée</button></div></section></main>';
+  vecStart(document.getElementById('vecBox'));
+}
+function vecStart(root){
+const NS='http://www.w3.org/2000/svg',$=i=>root.querySelector('[data-v="'+i+'"]');
+const P={A:[270,250,-16,-6],B:[198,320,-14,20],C:[410,320,4,24],D:[482,250,25,6],E:[270,50,-14,-10],F:[198,120,-18,4],G:[410,120,20,20],H:[482,50,18,-4]},K=Object.keys(P);
+const still=document.documentElement.hasAttribute('data-reduce-motion')||matchMedia('(prefers-reduced-motion: reduce)').matches;
+let N=6,D0=[],V,path,sel,phase,first,run=0,cur=null;
+const rnd=a=>a[Math.floor(Math.random()*a.length)];
+function mix(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function el(p,n,a,t){const x=document.createElementNS(NS,n);for(const i in a)x.setAttribute(i,a[i]);if(t)x.textContent=t;p.appendChild(x);return x}
+function say(t){$('m').textContent=t}
+function dest(at,v){const x=P[at][0]+P[v[1]][0]-P[v[0]][0],y=P[at][1]+P[v[1]][1]-P[v[0]][1];return K.find(n=>Math.abs(P[n][0]-x)<4&&Math.abs(P[n][1]-y)<4)||null}
+function same(v){return K.map(a=>{const b=dest(a,v);return b?a+b:null}).filter(Boolean)}
+function gen(){let at='A';const r=[];for(let i=0;i<N;i++){const bad=r.length?r[r.length-1].from:'';const to=rnd(K.filter(k=>k!==at&&k!==bad));r.push({from:at,n:rnd(same(at+to))});at=to}
+const neg=mix(r.map((_,i)=>i)).slice(0,N-4);D0=mix(r.map((v,i)=>neg.includes(i)?[v.n[1]+v.n[0],true]:[v.n,false]));reset()}
+function left(){return V.filter(v=>!v.u)}
+function pos(){return path.length?path[path.length-1].b:'A'}
+function solve(at,r){if(!r.length)return[];for(const v of r){const d=dest(at,v.n);if(d){const s=solve(d,r.filter(w=>w!==v));if(s)return[v].concat(s)}}return null}
+function seg(a,b){return[P[a][0],P[a][1],P[b][0],P[b][1]]}
+function put(l,c){['x1','y1','x2','y2'].forEach((n,i)=>l.setAttribute(n,c[i]))}
+function line(p,c,col,w,o){const l=el(p,'line',{stroke:'var(--vc-'+col+')','stroke-width':w,opacity:o,'marker-end':'url(#vcM'+col+')'});put(l,c);return l}
+function sh(c,x,y){return[c[0]+x,c[1]+y,c[2]+x,c[3]+y]}
+function pt(ev){const s=$('s'),q=s.createSVGPoint();q.x=ev.clientX;q.y=ev.clientY;return q.matrixTransform(s.getScreenCTM().inverse())}
+function draw(){const o=$('o'),d=$('d');o.innerHTML='';d.innerHTML='';cur=null;const fin=phase==='fin';
+path.forEach((p,i)=>line(o,seg(p.a,p.b),'path',3,fin?0.25:i===path.length-1?1:0.45));
+if(fin&&pos()!=='A')line(o,seg('A',pos()),'sum',5,1);else if(fin||phase!=='somme'||first){const c=P[first||pos()];el(o,'circle',{cx:c[0],cy:c[1],r:13,fill:'none',stroke:'var(--vc-sum)','stroke-width':3})}
+if(sel){const c=seg(sel.n[0],sel.n[1]),l=cur=line(o,c,'sel',3.5,1);
+const h=el(d,'line',{class:'vc-hit',stroke:'transparent','stroke-width':40,'pointer-events':'stroke'});put(h,c);
+let g=null,x=0,y=0;
+h.addEventListener('pointerdown',ev=>{stop();g=pt(ev);x=y=0;h.setPointerCapture(ev.pointerId);ev.preventDefault()});
+h.addEventListener('pointermove',ev=>{if(!g)return;const q=pt(ev);x=q.x-g.x;y=q.y-g.y;put(l,sh(c,x,y))});
+h.addEventListener('pointercancel',()=>{g=null;put(l,c)});
+h.addEventListener('pointerup',()=>{if(!g)return;g=null;const t=P[pos()];if(Math.hypot(c[0]+x-t[0],c[1]+y-t[1])<32)place();else{put(l,c);say('Pose le début de la flèche (le côté sans pointe) sur '+pos()+', le point entouré.')}})}
+const ch=$('ch');ch.innerHTML='';
+V.forEach((v,i)=>{const b=document.createElement('button');b.innerHTML=(v.neg?'− ':i?'+ ':'')+'<span class="vc-v">'+v.n+'</span>'+(v.u?' ✓':'');b.className='btn sm';b.disabled=v.u;b.setAttribute('aria-pressed',sel===v);b.onclick=()=>{stop();choose(v)};ch.appendChild(b)})}
+function flip(v){const old=v.n;v.neg=false;v.n=old[1]+old[0];sel=null;draw();say('Le moins retourne la flèche : − '+old+' devient + '+v.n+'.')}
+function choose(v){if(v.neg){flip(v);return}
+const at=pos();if(!dest(at,v.n)){sel=null;draw();say(v.n+' sortirait du cube si on le plaçait en '+at+'. Choisis un autre vecteur.');return}
+sel=v;draw();say(v.n[0]===at?v.n+' part déjà de '+at+'. Touche son point d\'arrivée.':'Glisse la flèche orange : son début doit aller sur '+at+'. Ou touche le point où elle arrivera.')}
+function result(){const z=pos();if(z==='A')return'Tu es revenu en A : la somme est le vecteur nul.';const o=same('A'+z).filter(n=>n!=='A'+z);return'De A à '+z+' : la somme est A'+z+(o.length?' (le même vecteur que '+o.join(', ')+').':'.')}
+function place(){const at=pos(),d=dest(at,sel.n),n=sel.n;sel.u=true;path.push({v:sel,a:at,b:d});sel=null;
+if(left().length){draw();say('Oui ! '+n+' va de '+at+' à '+d+'. Le suivant partira de '+d+'.')}else if(d==='A')end();else{phase='somme';first=null;draw();say('Tout est collé ! Pour la somme, touche ton tout premier départ.')}}
+function end(){phase='fin';draw();say(result())}
+function tap(n){stop();
+if(phase==='fin'){say(result());return}
+if(phase==='somme'){if(!first){if(n==='A'){first=n;draw();say('Oui. Touche maintenant l\'arrivée finale.')}else say('Non. De quel point es-tu parti au tout début ?');return}
+if(n===pos())end();else say('Non. Où finit ton dernier vecteur ?');return}
+if(!sel){say('Choisis d\'abord un vecteur au-dessus du cube.');return}
+if(n===dest(pos(),sel.n))place();else say(n===pos()?n+' est le départ. Touche le point d\'arrivée.':'Pas '+n+'. Pars de '+pos()+' avec la même direction, le même sens et la même longueur.')}
+function stop(){run++;if(cur&&sel)put(cur,seg(sel.n[0],sel.n[1]))}
+function reset(){run++;V=D0.map(a=>({n:a[0],neg:a[1],u:false}));path=[];sel=null;phase='pose';first=null;draw();say('Départ en A. Touche d\'abord les vecteurs avec un moins pour les retourner.')}
+function wait(ms,id){return new Promise(r=>setTimeout(()=>{if(id===run&&root.isConnected)r()},ms))}
+function slide(id){return new Promise(r=>{const c=seg(sel.n[0],sel.n[1]),t=P[pos()],x=t[0]-c[0],y=t[1]-c[1],l=cur;if(still||(!x&&!y)){put(l,sh(c,x,y));r();return}
+let s=null;function g(n){if(id!==run||!root.isConnected)return;if(s===null)s=n;const k=Math.min(1,(n-s)/1200);put(l,sh(c,x*k,y*k));k<1?requestAnimationFrame(g):r()}requestAnimationFrame(g)})}
+async function play(){reset();const id=run;say('On commence par enlever les moins.');await wait(1500,id);
+for(const v of V.filter(w=>w.neg)){flip(v);await wait(1900,id)}
+for(const v of solve('A',left())){const at=pos(),n=v.n;sel=v;draw();say(n[0]===at?n+' part déjà de '+at+'.':'On glisse '+n+' pour qu\'il parte de '+at+'.');await wait(1200,id);await slide(id);await wait(500,id);const d=dest(at,n);place();if(phase==='pose'||phase==='somme')say(n+' : on va de '+at+' à '+d+'.');await wait(1500,id)}
+end()}
+'AB AD AE'.split(' ').forEach(s=>put(el($('f'),'line',{stroke:'var(--muted)','stroke-width':1,'stroke-dasharray':'4 4'}),seg(s[0],s[1])));
+'BC CD DH HE EF FB FG GC GH'.split(' ').forEach(s=>put(el($('f'),'line',{stroke:'var(--muted)','stroke-width':1}),seg(s[0],s[1])));
+K.forEach(n=>{const p=P[n],k=el($('pts'),'g',{class:'vc-p',role:'button',tabindex:0,'aria-label':'Point '+n});
+el(k,'circle',{cx:p[0],cy:p[1],r:22,fill:'transparent'});el(k,'circle',{cx:p[0],cy:p[1],r:5,fill:'var(--vc-sum)'});el(k,'text',{class:'vc-t',x:p[0]+p[2],y:p[1]+p[3],'text-anchor':'middle'},n);
+k.addEventListener('click',()=>tap(n));k.addEventListener('keydown',x=>{if(x.key==='Enter'||x.key===' '){x.preventDefault();tap(n)}})});
+function level(i){N=6+i;root.querySelectorAll('[data-vl]').forEach((b,j)=>b.setAttribute('aria-pressed',i===j));gen()}
+root.querySelectorAll('[data-vl]').forEach((b,i)=>b.onclick=()=>level(i));
+$('nw').onclick=gen;$('rs').onclick=reset;$('an').onclick=play;
+$('un').onclick=()=>{stop();if(sel)sel=null;else if(path.length)path.pop().v.u=false;phase='pose';first=null;draw();say('Tu es en '+pos()+'. Choisis un vecteur.')};
+$('hi').onclick=()=>{stop();if(phase==='fin'){say(result());return}
+if(phase==='somme'){say('Touche '+(first?pos():'A')+'.');return}
+const g=V.find(v=>v.neg);if(g){say('Retourne d\'abord − '+g.n+' : touche-le.');return}
+if(sel){say('Il arrive en '+dest(pos(),sel.n)+'.');return}
+const s=solve(pos(),left());say(s?'Essaie avec '+s[0].n+'.':'Par ici, tu seras bloqué. Annule le dernier vecteur et essaie un autre chemin.')};
+level(0);
+}
+
 function openDecoder(){ state.dec = { word:'', seg:null, quiz:null }; state.view = 'decoder'; renderDecoder(); window.scrollTo(0,0); }
 function decAnalyze(){
   const d = state.dec; if(!d) return; const inp = $('#decWord'); d.word = inp ? inp.value.trim() : d.word;
@@ -7598,6 +7695,7 @@ document.addEventListener('click', async e=>{
     case 'star-cards': startStarCards(); break;
     case 'stats': openStats(); break;
     case 'ptable': openPTable(); break;
+    case 'vec-open': openVec(); break;
     case 'print-open': openPrint(); break;
     case 'login-in': loginDo('in'); break;
     case 'login-up': loginDo('up'); break;

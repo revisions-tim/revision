@@ -47,6 +47,9 @@ Ce dossier est copié dans un dépôt GitHub public : aucune information personn
 ## iPhone (3.22.1)
 - `IS_PHONE` : pas de téléchargement automatique de toutes les images (près de 2 Go, Safari coupait l'appli). Les images se chargent à l'ouverture de la fiche, 3 à la fois. « Préparer le hors ligne » ne prend que les schémas, quiz et cartes, pas les pages de notes.
 
+## Défis de vecteurs (3.23.0)
+- Bouton dans les outils de la bibliothèque (`vec-open`), vue `vec`. Tout le code est dans `vecStart(root)` : noms très courts, ne pas les sortir de cette fonction. Éléments repérés par `data-v`, pas par `id`. Aucun score enregistré.
+
 ## Schémas : placement des flèches
 - Point = bout de la flèche. Le poser sur la structure, jamais sur l'ancien emplacement du nom.
 - Image normale : noms à gauche si x < 0,5, sinon à droite, puis l'appli échange pour éviter les croisements. Image très large (rapport 1,5 ou plus, sans zone) : noms au-dessus et en dessous.
