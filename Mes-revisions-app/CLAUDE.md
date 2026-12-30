@@ -26,6 +26,7 @@ Ce dossier est copié dans un dépôt GitHub public : aucune information personn
 | schema | `image`, `labels` : label, x, y (0 à 1), note, color, more, poly, y2 (zone) | 60 légendes, note 300 caractères |
 | mindmap | `root` | 500 nœuds |
 | synthese | `sections` | 40 sections |
+| anim | `html` (page complète), `order` | 300 000 caractères |
 | notes | `pages` (images), `ink`, `imgs`, `recs`, `imp`, `tpl` | 300 pages |
 
 - **Piège :** la bibliothèque n'affiche pas le type `synthese`. Ce que l'appli appelle « Synthèse » à l'écran est du type `notes` (pages en image, venant d'un PDF). `kind:'cours'` le range dans « Prendre des notes ».
@@ -54,6 +55,13 @@ Ce dossier est copié dans un dépôt GitHub public : aucune information personn
 - Bouton dans les outils (`cas-open`), vue `cases`, tout dans `casStart(root)`. Calculs repris du tableau périodique (`ptConfig`, `ptShort`, `ptLast`). Z de 1 à 38 sans 24 ni 29 ; ions des groupes principaux seulement. Aucun score enregistré.
 - 3.25.0 : mode « Par étapes » (par défaut), même élément pour 4 étapes : configuration, cases (la personne ajoute elle-même les sous-couches), formes s/p/d, 4 nombres (`STEPS`, `nextStep`, `q.step`).
 - Mode « Cases » = toutes les sous-couches depuis 1s, comme dans le cours ; forme abrégée [He] en option. Le même élément est gardé en passant entre Configuration, Cases et 4 nombres.
+
+## Animations (3.26.0)
+- Carte « Animations » à l'accueil et bouton dans les outils (`anims-open`) ; vues `anims` (liste par cours puis chapitre) et `anim` (lecture).
+- Import habituel : `{"type":"anim","title":"…","course":"Physique","chap":"…","order":1,"html":"<!DOCTYPE html>…"}`, seul ou dans une liste `[…]`. `order` = place dans le chapitre.
+- La page doit être autonome : style et code à l'intérieur, aucune adresse internet (bloquée), pas de `localStorage` ni d'accès à l'appli (cadre isolé, `animDoc`). Fond clair, pas de hauteur en `vh`.
+- La hauteur s'adapte seule. Un dessin SVG trop réduit sur téléphone passe en largeur 704 px avec défilement de côté.
+- Pas de modification dans l'appli : pour corriger, supprimer puis réimporter.
 
 ## Schémas : placement des flèches
 - Point = bout de la flèche. Le poser sur la structure, jamais sur l'ancien emplacement du nom.

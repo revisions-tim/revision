@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="app-version" content="3.25.0">
+<meta name="app-version" content="3.26.0">
 <title>Mes révisions</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icon-192.png">
@@ -463,6 +463,16 @@ textarea.txt.outline{min-height:320px;line-height:1.6}
 .vc-svg{display:block;width:100%;max-height:58vh;margin:8px auto 0;user-select:none;-webkit-user-select:none}
 .vc-p{cursor:pointer}.vc-t{font:600 16px var(--font);fill:var(--ink)}.vc-hit{cursor:grab;touch-action:none}
 .vc-msg{text-align:center;margin:0 0 12px;min-height:56px}
+/* ---- v3.26.0 : animations ---- */
+.badge.anim{--c:var(--blue)}
+.home-card.notes{max-width:none;margin:0}.home-card.anims{grid-column:1/-1;min-height:150px;padding:20px}
+.anv{max-width:800px;margin:0 auto}.anv .chips{margin:12px 0}
+.an-c{margin:18px 0 26px}.an-c h3{font-size:19px;margin:0 0 6px;padding-bottom:6px;border-bottom:1px solid var(--line)}.an-c h4{font-size:15px;font-weight:600;margin:14px 0 8px;color:var(--muted)}
+.an-l{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
+.an-b{display:flex;align-items:center;gap:12px;min-height:56px;padding:10px 14px;border:1.5px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);font:500 15.5px/1.35 var(--font);text-align:left;cursor:pointer}.an-b:hover{border-color:var(--accent)}.an-b svg{width:24px;height:24px;flex:none;color:var(--accent)}
+.an-f{margin:12px 0;border:1.5px solid var(--line);border-radius:12px;background:#fff;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch}
+.an-f iframe{display:block;width:100%;height:420px;border:0;background:#fff;color-scheme:light}.an-f.big iframe{width:704px}
+.an-z{margin-top:12px;align-items:center;justify-content:flex-start}.an-z[hidden]{display:none}.an-n{justify-content:space-between}
 /* ---- v3.24.0 : cases quantiques ---- */
 #casBox .btn[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft)}
 .cq-m{margin-top:12px}.cq-q{text-align:center;font-size:17px;margin:0 0 14px}
@@ -987,7 +997,7 @@ svg.pen{display:block}
 'use strict';
 
 /* ---------- Utilitaires ---------- */
-const APP_VERSION = '3.25.0';
+const APP_VERSION = '3.26.0';
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1095,6 +1105,7 @@ function validItem(i){
   return !!(i && i.type && i.payload && (
     (i.type==='quiz' && Array.isArray(i.payload.questions)) ||
     (i.type==='mindmap' && i.payload.root) ||
+    (i.type==='anim' && typeof i.payload.html==='string') ||
     (i.type==='flashcards' && Array.isArray(i.payload.cards)) ||
     (i.type==='synthese' && Array.isArray(i.payload.sections)) ||
     (i.type==='schema' && i.payload.image && Array.isArray(i.payload.labels)) ||
@@ -1511,6 +1522,15 @@ function normSynth(o, course){
   if(!sections.length) throw new Error('Cette synthèse ne contient aucune section.');
   return { type:'synthese', title: clip(o.title||o.titre||'Synthèse sans titre',120), course: clip(course||o.course||o.cours||'',80), payload:{sections}, meta:{count:sections.length, points:total} };
 }
+/* Animation : une page HTML autonome (sans internet), affichée dans un cadre isolé. « order » fixe sa place dans le chapitre. */
+function normAnim(o, course){
+  const html = String(o.html || '').trim(), title = clip(o.title||o.titre||'',120), n = Number(o.order);
+  if(!html) throw new Error('Animation : il manque la page ("html").');
+  if(!title) throw new Error('Animation : il manque le titre ("title").');
+  if(html.length > 300000) throw new Error('Animation « '+title+' » trop lourde (300 000 caractères maximum).');
+  const payload = { html }; if(o.order !== undefined && isFinite(n)) payload.order = n;
+  return { type:'anim', title, course: clip(course||o.course||o.cours||'',80), payload, meta:{count:1} };
+}
 function normalizeItem(o, course){
   const it = normalizeItemBase(o, course), ch = clip(o && (o.chap || o.chapitre) || '', 60);
   if(ch) it.chap = ch;
@@ -1519,12 +1539,13 @@ function normalizeItem(o, course){
 function normalizeItemBase(o, course){
   if(!o || typeof o !== 'object') throw new Error('Élément inattendu dans le JSON.');
   let type = String(o.type||'').toLowerCase();
-  if(!type){ if(Array.isArray(o.questions)) type='quiz'; else if(o.root||o.nodes) type='mindmap'; else if(Array.isArray(o.cards)||Array.isArray(o.flashcards)) type='flashcards'; else if(Array.isArray(o.sections)) type='synthese'; else if(o.image && Array.isArray(o.labels)) type='schema'; }
+  if(!type){ if(Array.isArray(o.questions)) type='quiz'; else if(o.root||o.nodes) type='mindmap'; else if(Array.isArray(o.cards)||Array.isArray(o.flashcards)) type='flashcards'; else if(Array.isArray(o.sections)) type='synthese'; else if(o.image && Array.isArray(o.labels)) type='schema'; else if(typeof o.html==='string') type='anim'; }
   if(type==='quiz' || type==='qcm') return normQuiz(o, course);
   if(['flashcards','flashcard','cartes','cartes_memoire','cartes-a-retourner'].indexOf(type) >= 0) return normCards(o, course);
   if(['mindmap','map','carte','carte_mentale','carte-mentale'].indexOf(type) >= 0) return normMap(o, course);
   if(['synthese','synthèse','synthesis','fiche','summary'].indexOf(type) >= 0) return normSynth(o, course);
   if(['schema','schéma','diagram','diagramme','legend','legende','légende'].indexOf(type) >= 0) return normSchema(o, course);
+  if(['anim','animation','animations'].indexOf(type) >= 0) return normAnim(o, course);
   if(['notes','note','carnet','manuscrit'].indexOf(type) >= 0) return normNotes(o, course);
   throw new Error('Type inconnu : utilise "quiz", "mindmap", "flashcards" ou "synthese".');
 }
@@ -1552,7 +1573,7 @@ async function materializeImages(item){
 }
 async function addNewItem(item, course){
   await materializeImages(item);
-  const full = Object.assign({}, item, { id: uid(item.type==='quiz'?'q':item.type==='flashcards'?'f':item.type==='synthese'?'s':item.type==='schema'?'g':'m'), createdAt: Date.now() });
+  const full = Object.assign({}, item, { id: uid(item.type==='quiz'?'q':item.type==='flashcards'?'f':item.type==='synthese'?'s':item.type==='schema'?'g':item.type==='anim'?'a':'m'), createdAt: Date.now() });
   await saveItem(full);
   if(full.course) await ensureFolder(full.course);
   return full;
@@ -1590,6 +1611,7 @@ async function exportItem(it){
     if(Object.keys(inks).length) out.inks = inks; if(Object.keys(imgs).length) out.imgs = imgs;
     return out;
   }
+  if(it.type==='anim') return Object.assign(base, { html: it.payload.html }, it.payload.order !== undefined ? { order: it.payload.order } : {});
   return Object.assign(base, { root: it.payload.root });
 }
 function slug(s){ return String(s||'export').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,60) || 'export'; }
@@ -1612,6 +1634,8 @@ function render(){
   else if(state.view==='decoder') renderDecoder();
   else if(state.view==='vec') renderVec();
   else if(state.view==='cases') renderCases();
+  else if(state.view==='anims') renderAnims();
+  else if(state.view==='anim') renderAnim();
   else renderMapShell();
 }
 function goLibrary(){
@@ -1620,7 +1644,7 @@ function goLibrary(){
   const fo = document.getElementById('legFull'); if(fo){ fo.remove(); document.body.style.overflow = ''; }
   if(state.cards) fcFlush(state.cards);
   stopExamTimer();
-  schVoiceStop(); state.home = false; state.view = 'library'; state.quiz = null; state.map = null; state.cards = null; state.edit = null; state.synth = null; state.pt = null; state.schema = null; state.notes = null; notesCloseFull(); state.sedit = null; state.dec = null;
+  schVoiceStop(); state.home = false; state.view = 'library'; state.quiz = null; state.map = null; state.cards = null; state.edit = null; state.synth = null; state.pt = null; state.schema = null; state.notes = null; notesCloseFull(); state.sedit = null; state.dec = null; state.anim = null;
   render(); window.scrollTo(0,0);
 }
 function viewHeader(it, withEdit){
@@ -1784,15 +1808,16 @@ function openSelChap(){
 function isUnchecked(i){ return (i.type==='schema' || i.type==='flashcards') && !i.checked; }
 function renderResults(){
   const all = state.items.filter(i=>!isCours(i) && i.type !== 'synthese');
-  const nQ = all.filter(i=>i.type==='quiz').length, nM = all.filter(i=>i.type==='mindmap').length, nF = all.filter(i=>i.type==='flashcards').length, nS = all.filter(i=>i.type==='synthese').length, nSc = all.filter(i=>i.type==='schema').length, nNt = all.filter(i=>i.type==='notes').length;
+  const nQ = all.filter(i=>i.type==='quiz').length, nM = all.filter(i=>i.type==='mindmap').length, nF = all.filter(i=>i.type==='flashcards').length, nS = all.filter(i=>i.type==='synthese').length, nSc = all.filter(i=>i.type==='schema').length, nNt = all.filter(i=>i.type==='notes').length, nAn = all.filter(i=>i.type==='anim').length;
   const chip = (f,label,n) => '<button class="chip'+(state.filter===f?' on':'')+'" data-act="filter" data-f="'+f+'">'+label+'<span>'+n+'</span></button>';
-  $('#chips').innerHTML = chip('all','Tout',all.length)+chip('quiz','Quiz',nQ)+chip('mindmap','Mindmaps',nM)+chip('flashcards','Cartes à retourner',nF)+(nSc ? chip('schema','Schémas',nSc) : '')+(nNt ? chip('notes','Synthèses',nNt) : '')+
+  $('#chips').innerHTML = chip('all','Tout',all.length)+chip('quiz','Quiz',nQ)+chip('mindmap','Mindmaps',nM)+chip('flashcards','Cartes à retourner',nF)+(nSc ? chip('schema','Schémas',nSc) : '')+(nNt ? chip('notes','Synthèses',nNt) : '')+(nAn ? chip('anim','Animations',nAn) : '')+
     (nF + nSc ? '<button class="chip'+(state.unchk?' on':'')+'" data-act="unchk" aria-pressed="'+(state.unchk?'true':'false')+'">☐ Non vérifiés<span>'+all.filter(isUnchecked).length+'</span></button>' : '')+folderSelHTML();
   const nb = notebookCount();
   $('#tools').innerHTML = state.sel ? selBarHTML() :
     '<button class="btn sm" data-act="folder-new">'+ICON.folder+'<span>Nouveau dossier</span></button>'+
     '<button class="btn sm" data-act="folders-manage">'+ICON.trash+'<span>Supprimer des dossiers</span></button>'+
     '<button class="btn sm" data-act="ptable">'+ICON.table+'<span>Tableau périodique</span></button>'+
+    '<button class="btn sm" data-act="anims-open">'+ANIM_ICO+'<span>Animations</span></button>'+
     '<button class="btn sm" data-act="vec-open">'+svg('<path d="M4 20L19 5M11 5h8v8"/>')+'<span>Défis de vecteurs</span></button>'+
     '<button class="btn sm" data-act="cas-open">'+svg('<rect x="2" y="7" width="10" height="10" rx="1"/><rect x="12" y="7" width="10" height="10" rx="1"/><path d="M7 15V9.5M5.5 11L7 9.5 8.5 11M17 15V9.5M15.5 11L17 9.5l1.5 1.5"/>')+'<span>Cases quantiques</span></button>'+
     '<button class="btn sm" data-act="notes-new">'+ICON.edit+'<span>Importer mes synthèses</span></button>'+
@@ -1866,10 +1891,10 @@ function folderMastery(items){
   return scored.length ? Math.round(scored.reduce((a,b)=>a+b,0)/scored.length) : null;
 }
 function cardHTML(it){
-  const isQ = it.type==='quiz', isF = it.type==='flashcards', isS = it.type==='synthese', isG = it.type==='schema', isN = it.type==='notes';
+  const isQ = it.type==='quiz', isF = it.type==='flashcards', isS = it.type==='synthese', isG = it.type==='schema', isN = it.type==='notes', isA = it.type==='anim';
   const n = (it.meta && it.meta.count) || (isQ ? it.payload.questions.length : isF ? it.payload.cards.length : isS ? it.payload.sections.length : 0);
   const pts = isS ? ((it.meta && it.meta.points) || it.payload.sections.reduce((s,x)=>s+x.items.length,0)) : 0;
-  const parts = [ isN ? plural(it.payload.pages.length,'page') : isG ? plural(n,'légende') : isQ ? plural(n,'question') : isF ? plural(n,'carte') : isS ? plural(n,'section')+' · '+plural(pts,'point') : plural(n,'nœud') ];
+  const parts = [ isA ? 'à regarder' : isN ? plural(it.payload.pages.length,'page') : isG ? plural(n,'légende') : isQ ? plural(n,'question') : isF ? plural(n,'carte') : isS ? plural(n,'section')+' · '+plural(pts,'point') : plural(n,'nœud') ];
   if(isQ){
     if(it.stats && it.stats.attempts) parts.push('meilleur score '+it.stats.best+' %');
     const w = wrongQuestions(it).length; if(w) parts.push(w+' à retravailler');
@@ -1884,12 +1909,12 @@ function cardHTML(it){
     : '<span>'+esc(d)+'</span><span class="ca">'+
         (isG ? '<button class="chkb imp'+(it.imp ? ' on' : '')+'" data-act="imp" data-id="'+esc(it.id)+'" aria-pressed="'+(it.imp ? 'true' : 'false')+'" aria-label="Marquer '+esc(it.title)+' comme important">'+(it.imp ? '★' : '☆')+'</button>' : '')+
         ((isG || isF) ? '<button class="chkb'+(it.checked ? ' on' : '')+'" data-act="chk" data-id="'+esc(it.id)+'" aria-pressed="'+(it.checked ? 'true' : 'false')+'" aria-label="Marquer '+esc(it.title)+' comme vérifié">'+(it.checked ? '☑' : '☐')+' Vérifié</button>' : '')+
-        (isN ? '' : '<button class="icon-btn" data-act="edit" data-id="'+esc(it.id)+'" aria-label="Modifier '+esc(it.title)+'" title="Modifier">'+ICON.edit+'</button>')+
+        (isN || isA ? '' : '<button class="icon-btn" data-act="edit" data-id="'+esc(it.id)+'" aria-label="Modifier '+esc(it.title)+'" title="Modifier">'+ICON.edit+'</button>')+
         '<button class="icon-btn" data-act="move" data-id="'+esc(it.id)+'" aria-label="Déplacer '+esc(it.title)+' vers un dossier" title="Déplacer vers un dossier">'+ICON.move+'</button>'+
         (state.dl ? '<button class="icon-btn" data-act="share" data-id="'+esc(it.id)+'" aria-label="Partager '+esc(it.title)+'" title="Partager (fichier)">'+ICON.share+'</button>' : '')+
         '<button class="icon-btn" data-act="delete-ask" data-id="'+esc(it.id)+'" aria-label="Supprimer '+esc(it.title)+'" title="Supprimer">'+ICON.trash+'</button></span>';
   return '<article class="card'+(isSel?' sel':'')+(it.checked ? ' checked' : '')+(isG && it.imp ? ' imp-on' : '')+'">'+(state.sel ? '<span class="sel-box" aria-hidden="true"></span>' : '')+'<button class="card-main" data-act="'+(state.sel?'sel-item':'open')+'" data-id="'+esc(it.id)+'">'+
-    '<span class="badge '+it.type+'">'+(isQ?'Quiz':isF?'Cartes à retourner':isS?'Synthèse':isG?'Schéma':isN?'Synthèse':'Mindmap')+'</span><h3>'+esc(it.title)+'</h3><p class="meta">'+esc(parts.join(' · '))+'</p></button>'+
+    '<span class="badge '+it.type+'">'+(isQ?'Quiz':isF?'Cartes à retourner':isS?'Synthèse':isG?'Schéma':isN?'Synthèse':isA?'Animation':'Mindmap')+'</span><h3>'+esc(it.title)+'</h3><p class="meta">'+esc(parts.join(' · '))+'</p></button>'+
     '<div class="card-foot">'+foot+'</div></article>';
 }
 
@@ -2248,6 +2273,7 @@ async function openItem(id){
   else if(it.type==='synthese') startSynth(it);
   else if(it.type==='schema'){ state.schQueue = null; startSchema(it); }
   else if(it.type==='notes') startNotes(it);
+  else if(it.type==='anim') startAnim(it.id);
   else startMap(it);
   window.scrollTo(0,0);
 }
@@ -3429,6 +3455,55 @@ if(sel){say('Il arrive en '+dest(pos(),sel.n)+'.');return}
 const s=solve(pos(),left());say(s?'Essaie avec '+s[0].n+'.':'Par ici, tu seras bloqué. Annule le dernier vecteur et essaie un autre chemin.')};
 level(0);
 }
+
+/* ---------- Animations (v3.26.0) : fiches de type « anim », rangées par cours puis par chapitre ----------
+   Le code d'une animation ne touche jamais l'appli : cadre « sandbox » sans allow-same-origin, et aucune connexion possible (CSP). */
+const ANIM_ICO = svg('<circle cx="12" cy="12" r="9"/><path d="M10 8.5l5.5 3.5-5.5 3.5z"/>');
+function animList(){
+  const o = i => i.payload.order === undefined ? 1e6 : i.payload.order;
+  return state.items.filter(i=>i.type==='anim').sort((a,b)=>(a.course||'').localeCompare(b.course||'','fr') || chapSort(chapOf(a),chapOf(b)) || o(a)-o(b) || a.title.localeCompare(b.title,'fr',{numeric:true}));
+}
+function openAnims(){ state.anim = null; state.view = 'anims'; renderAnims(); window.scrollTo(0,0); }
+function renderAnims(){
+  const L = animList(), courses = Array.from(new Set(L.map(i=>i.course||''))), home = state.home !== false;
+  if(state.animCourse !== undefined && !courses.includes(state.animCourse)) state.animCourse = undefined;
+  const cur = state.animCourse, name = c => esc(c || 'Sans dossier');
+  const chip = (c, label, n) => '<button class="chip'+(cur===c?' on':'')+'" data-act="anim-course"'+(c===undefined?'':' data-name="'+esc(c)+'"')+'>'+label+'<span>'+n+'</span></button>';
+  $('#app').innerHTML = '<header class="top slim"><button class="btn ghost sm" data-act="'+(home?'home':'back')+'">'+ICON.back+'<span>'+(home?'Accueil':'Bibliothèque')+'</span></button></header><main class="decv anv">'+
+    '<h2 class="view-title">Animations</h2>'+
+    (!L.length ? '<p class="meta">Aucune animation pour l\'instant. Elles s\'ajoutent comme un quiz, avec « Importer » dans la bibliothèque.</p>' :
+    (courses.length>1 ? '<div class="chips">'+chip(undefined,'Tous les cours',L.length)+courses.map(c=>chip(c,name(c),L.filter(i=>(i.course||'')===c).length)).join('')+'</div>' : '')+
+    courses.filter(c=>cur===undefined || c===cur).map(c=>{ const g = L.filter(i=>(i.course||'')===c), ch = chapNames(g);
+      return '<section class="an-c"><h3>'+name(c)+'</h3>'+ch.map(k=>(ch.some(Boolean)?'<h4>'+esc(k||'Sans chapitre')+'</h4>':'')+'<div class="an-l">'+g.filter(i=>chapOf(i)===k).map(i=>'<button class="an-b" data-act="anim-go" data-id="'+esc(i.id)+'">'+ANIM_ICO+'<span>'+esc(i.title)+'</span></button>').join('')+'</div>').join('')+'</section>'; }).join(''))+'</main>';
+}
+function startAnim(id){ state.anim = { id, big:false, auto:false }; state.view = 'anim'; renderAnim(); }
+function animDoc(html){
+  const csp = '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data: blob:; media-src data: blob:; font-src data:; form-action \'none\'">';
+  /* envoie sa hauteur à l'appli ; « small » = dessin trop réduit pour être lu */
+  const js = '<script>(function(){var f=function(){var b=document.body,s=false;[].forEach.call(document.querySelectorAll("svg[viewBox]"),function(x){var w=x.getBoundingClientRect().width;if(w&&x.viewBox.baseVal.width>w*1.4&&w>150)s=true});parent.postMessage({mrAnim:Math.ceil(b.getBoundingClientRect().bottom+window.pageYOffset+(parseFloat(getComputedStyle(b).marginBottom)||0)),small:s},"*")};addEventListener("load",f);new ResizeObserver(f).observe(document.body)})()<\/script>';
+  return (/<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, m=>m+csp) : '<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">'+csp+'</head><body>'+html) + js;
+}
+function renderAnim(){
+  const it = state.anim && state.items.find(i=>i.id===state.anim.id); if(!it){ openAnims(); return; }
+  if($('#animFrame') && $('#animFrame').dataset.id === it.id) return;
+  const L = animList().filter(i=>(i.course||'')===(it.course||'')), k = L.findIndex(i=>i.id===it.id), nav = (x, label) => x ? '<button class="btn" data-act="anim-go" data-id="'+esc(x.id)+'">'+label+'</button>' : '';
+  $('#app').innerHTML = '<header class="top slim"><button class="btn ghost sm" data-act="anims-open">'+ICON.back+'<span>Animations</span></button><div class="top-actions"><span class="crumb">'+esc(it.course||'')+'</span></div></header><main class="anv">'+
+    '<h2 class="view-title">'+esc(it.title)+'</h2><p class="meta">'+esc([it.chap, (k+1)+' sur '+L.length].filter(Boolean).join(' · '))+'</p>'+
+    '<div class="row an-z" id="animZ" hidden><button class="btn sm" data-act="anim-big"></button><span class="hint" id="animTip"></span></div>'+
+    '<div class="an-f" id="animBox"><iframe id="animFrame" data-id="'+esc(it.id)+'" title="'+esc(it.title)+'" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe></div>'+
+    '<div class="row an-n">'+nav(L[k-1],'Précédente')+nav(L[k+1],'Suivante')+'</div></main>';
+  $('#animFrame').srcdoc = animDoc(it.payload.html);
+}
+function animBig(on){
+  const f = $('#animFrame'), z = $('#animZ'); if(!f || !state.anim) return; state.anim.big = on;
+  $('#animBox').classList.toggle('big', on); z.hidden = false; $('button', z).textContent = on ? 'Voir en entier' : 'Agrandir';
+  $('#animTip').textContent = on ? 'Fais glisser l\'image, ou tourne ton appareil.' : '';
+}
+window.addEventListener('message', ev=>{
+  const f = document.getElementById('animFrame'), d = ev.data; if(!f || ev.source !== f.contentWindow || !d || typeof d.mrAnim !== 'number' || !state.anim) return;
+  f.style.height = Math.min(6000, Math.max(80, d.mrAnim)) + 'px';
+  if(d.small === true && !state.anim.auto){ state.anim.auto = true; animBig(true); }
+});
 
 /* ---------- Cases quantiques (v3.24.0, étapes et cases depuis 1s en 3.25.0) : exercices sur la configuration électronique ----------
    Tout est enfermé dans casStart. Réutilise les données du tableau périodique (PT, ptConfig, ptShort, ptLast). */
@@ -6721,7 +6796,7 @@ function openNoteDelete(id){
 const PLANNING_URL = 'https://claude.ai/artifact/LeazuZnY9mSLB6v7wbjNNK';
 function renderHome(){
   prepareOfflineAuto();
-  const due = todayDueCards().length, nNotes = state.items.filter(isCours).length, nRev = state.items.filter(i=>!isCours(i)).length;
+  const due = todayDueCards().length, nNotes = state.items.filter(isCours).length, nRev = state.items.filter(i=>!isCours(i) && i.type !== 'anim').length, nAnim = animList().length;
   $('#app').innerHTML =
   '<header class="top">'+
     '<div class="brand"><div class="logo" aria-hidden="true">'+MARK(22)+'</div><div><h1>Mes révisions</h1><p class="sub" id="persist"></p></div></div>'+
@@ -6731,6 +6806,7 @@ function renderHome(){
   '<main class="home"><h2 class="home-title">Que veux-tu faire ?</h2><div class="home-grid">'+
     '<button class="home-card notes" data-act="go-notes"><span class="home-ico">'+ICON.edit+'</span><b>Prendre des notes</b><span class="home-sub">Écrire pendant le cours, sur une page blanche ou sur le PDF du cours.</span><small>'+(nNotes ? plural(nNotes,'note') : 'Aucune note pour l\'instant')+'</small></button>'+
     '<button class="home-card rev" data-act="go-rev"><span class="home-ico">'+ICON.book+'</span><b>Réviser</b><span class="home-sub">Quiz, cartes, synthèses, schémas et examens blancs.</span><small>'+(due ? plural(due,'carte')+' à revoir aujourd\'hui' : plural(nRev,'élément'))+'</small></button>'+
+    '<button class="home-card anims" data-act="anims-open"><span class="home-ico">'+ANIM_ICO+'</span><b>Animations</b><span class="home-sub">Voir la matière bouger, cours par cours.</span><small>'+(nAnim ? plural(nAnim,'animation') : 'Aucune animation pour l\'instant')+'</small></button>'+
   '</div><p class="home-links"><button class="btn ghost sm" data-act="prep-offline">'+ICON.download+'<span>Préparer le hors ligne</span></button> <button class="btn ghost sm" data-act="wp-open">'+ICON.image+'<span>Fond d\'écran</span></button> <a class="btn ghost sm" href="'+PLANNING_URL+'" target="_blank" rel="noopener">'+ICON.calendar+'<span>Planning</span></a></p></main><p class="foot">Version '+APP_VERSION+'</p>';
   updatePersistLabel();
 }
@@ -7559,6 +7635,7 @@ function parseOutline(text){
 
 async function openEdit(id){
   const it = state.items.find(i=>i.id===id); if(!it) return;
+  if(it.type==='anim') return;
   if(it.type==='schema'){ openSchemaEdit(id); return; }
   await preloadImages(imageIds(it));
   const d = { title: it.title, course: it.course || '' };
@@ -7875,6 +7952,10 @@ document.addEventListener('click', async e=>{
     case 'stats': openStats(); break;
     case 'ptable': openPTable(); break;
     case 'vec-open': openVec(); break;
+    case 'anims-open': openAnims(); break;
+    case 'anim-course': state.animCourse = el.dataset.name; renderAnims(); break;
+    case 'anim-go': startAnim(id); window.scrollTo(0,0); break;
+    case 'anim-big': animBig(!state.anim.big); break;
     case 'cas-open': openCases(); break;
     case 'print-open': openPrint(); break;
     case 'login-in': loginDo('in'); break;
