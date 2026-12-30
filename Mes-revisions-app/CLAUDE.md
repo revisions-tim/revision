@@ -64,6 +64,9 @@ Ce dossier est copié dans un dépôt GitHub public : aucune information personn
 - `explain` (3.27.0) : texte affiché sous l'animation, à mettre à chaque fois. Une ligne = un paragraphe, `## ` = petit titre, `- ` = puce, `**gras**`, pas de HTML.
 - Pour corriger : réimporter le même titre met à jour la page et les explications, sans doublon (animations seulement).
 
+## Impression (3.27.1)
+- Pages d'une synthèse : 245 mm de haut au maximum (160 en paysage), pour ne jamais déborder sur une 2e feuille. Fond blanc et encre foncée forcés pour toute impression, même en thème sombre.
+
 ## Schémas : placement des flèches
 - Point = bout de la flèche. Le poser sur la structure, jamais sur l'ancien emplacement du nom.
 - Image normale : noms à gauche si x < 0,5, sinon à droite, puis l'appli échange pour éviter les croisements. Image très large (rapport 1,5 ou plus, sans zone) : noms au-dessus et en dessous.
