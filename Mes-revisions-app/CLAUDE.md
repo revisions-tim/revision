@@ -50,6 +50,9 @@ Ce dossier est copié dans un dépôt GitHub public : aucune information personn
 ## Défis de vecteurs (3.23.0)
 - Bouton dans les outils de la bibliothèque (`vec-open`), vue `vec`. Tout le code est dans `vecStart(root)` : noms très courts, ne pas les sortir de cette fonction. Éléments repérés par `data-v`, pas par `id`. Aucun score enregistré.
 
+## Cases quantiques (3.24.0)
+- Bouton dans les outils (`cas-open`), vue `cases`, tout dans `casStart(root)`. Calculs repris du tableau périodique (`ptConfig`, `ptShort`, `ptLast`). Z de 1 à 38 sans 24 ni 29 ; ions des groupes principaux seulement. Aucun score enregistré.
+
 ## Schémas : placement des flèches
 - Point = bout de la flèche. Le poser sur la structure, jamais sur l'ancien emplacement du nom.
 - Image normale : noms à gauche si x < 0,5, sinon à droite, puis l'appli échange pour éviter les croisements. Image très large (rapport 1,5 ou plus, sans zone) : noms au-dessus et en dessous.
