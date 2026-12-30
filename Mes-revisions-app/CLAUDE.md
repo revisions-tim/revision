@@ -52,6 +52,8 @@ Ce dossier est copié dans un dépôt GitHub public : aucune information personn
 
 ## Cases quantiques (3.24.0)
 - Bouton dans les outils (`cas-open`), vue `cases`, tout dans `casStart(root)`. Calculs repris du tableau périodique (`ptConfig`, `ptShort`, `ptLast`). Z de 1 à 38 sans 24 ni 29 ; ions des groupes principaux seulement. Aucun score enregistré.
+- 3.25.0 : mode « Par étapes » (par défaut), même élément pour 4 étapes : configuration, cases (la personne ajoute elle-même les sous-couches), formes s/p/d, 4 nombres (`STEPS`, `nextStep`, `q.step`).
+- Mode « Cases » = toutes les sous-couches depuis 1s, comme dans le cours ; forme abrégée [He] en option. Le même élément est gardé en passant entre Configuration, Cases et 4 nombres.
 
 ## Schémas : placement des flèches
 - Point = bout de la flèche. Le poser sur la structure, jamais sur l'ancien emplacement du nom.

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="app-version" content="3.24.0">
+<meta name="app-version" content="3.25.0">
 <title>Mes révisions</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icon-192.png">
@@ -471,6 +471,9 @@ textarea.txt.outline{min-height:320px;line-height:1.6}
 .cq-b{display:grid;place-items:center;width:46px;height:46px;margin-left:-1.5px;border:1.5px solid var(--muted);background:var(--surface);color:var(--ink);font:600 21px/1 var(--font);letter-spacing:-2px;padding:0;border-radius:0}
 .cq-c small{display:block;font-size:12px}.cq-b.hi{border:3px solid var(--accent);position:relative}
 .cq-l{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:10px}.cq-l>b{width:20px;font-size:17px}
+.cq-st{text-align:center;font-weight:600;color:var(--accent);margin:0 0 8px}.cq-pal{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:8px 0 16px}
+.cq-xs{display:flex;justify-content:center;align-items:center}.cq-g .cq-bs{justify-content:center}.cq-x{min-width:36px;height:36px;border:0;background:none;color:var(--muted);font-size:20px}.cq-fs{justify-content:center;margin-bottom:16px}.cq-fs>p{flex-basis:100%;margin:0;text-align:center}.cq-fs .btn{padding:8px 12px;color:var(--accent)}#casBox .cq-fs .btn svg{width:56px;height:56px}
+.cq-f{display:flex;gap:12px;align-items:center;margin:8px 0}.cq-f svg{flex:none;color:var(--accent)}
 #casBox .hint{text-align:center}#casBox .fb .cq-r{margin:10px 0}#casBox summary{cursor:pointer;font-weight:600}#casBox li{margin:6px 0}
 /* ---- v2.9 : schémas, décodeur, réponses écrites ---- */
 .badge.schema{--c:var(--good)}
@@ -984,7 +987,7 @@ svg.pen{display:block}
 'use strict';
 
 /* ---------- Utilitaires ---------- */
-const APP_VERSION = '3.24.0';
+const APP_VERSION = '3.25.0';
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -3427,7 +3430,7 @@ const s=solve(pos(),left());say(s?'Essaie avec '+s[0].n+'.':'Par ici, tu seras b
 level(0);
 }
 
-/* ---------- Cases quantiques (v3.24.0) : exercices sur la configuration électronique ----------
+/* ---------- Cases quantiques (v3.24.0, étapes et cases depuis 1s en 3.25.0) : exercices sur la configuration électronique ----------
    Tout est enfermé dans casStart. Réutilise les données du tableau périodique (PT, ptConfig, ptShort, ptLast). */
 function openCases(){ state.view = 'cases'; renderCases(); window.scrollTo(0,0); }
 function renderCases(){
@@ -3438,12 +3441,21 @@ function renderCases(){
   casStart(document.getElementById('casBox'));
 }
 function casStart(root){
-  const MODES = [['cfg','Configuration'],['box','Cases'],['qn','4 nombres'],['ok','Possible ou non ?'],['ion','Ions'],['mix','Mélange']];
+  const MODES = [['step','Par étapes'],['cfg','Configuration'],['box','Cases'],['qn','4 nombres'],['ok','Possible ou non ?'],['ion','Ions'],['mix','Mélange']];
   const ORDER = PT_ORDER.map(o=>o[0]), CAP = {s:2,p:6,d:10,f:14}, CORE = {he:2,ne:10,ar:18,kr:36};
   const IONS = [[3,1],[4,2],[11,1],[12,2],[13,3],[19,1],[20,2],[37,1],[38,2],[7,-3],[8,-2],[9,-1],[15,-3],[16,-2],[17,-1],[34,-2],[35,-1]];
+  /* « Par étapes » : le même élément du début à la fin. Dans l'étape 2, la personne ajoute elle-même les sous-couches (q.step===2). */
+  const STEPS = [['cfg','la configuration'],['box','les cases'],['shape','les formes'],['qn','les 4 nombres du dernier électron']];
+  const PAL = ['1s','2s','2p','3s','3p','3d','4s','4p','4d','5s','5p'];
+  const LOBE = '<path d="M32 32C17 18 21 4 32 4s15 14 0 28Z"', lobes = a => a.map(r=>LOBE+' transform="rotate('+r+' 32 32)"/>').join('');
+  const SHAPES = { s:['sphère','<circle cx="32" cy="32" r="20"/>','Même forme dans toutes les directions : 1 orientation, donc 1 case.'],
+    p:['2 lobes',lobes([0,180]),'3 orientations, une par axe, donc 3 cases.'],
+    d:['4 lobes',lobes([45,135,225,315]),'5 orbitales, donc 5 cases. Quatre ont 4 lobes ; la cinquième a 2 lobes et un anneau.'] };
+  const SHINT = { s:'Une orbitale s n\'a qu\'une seule orientation : quelle forme est pareille dans toutes les directions ?', p:'Une orbitale p s\'allonge le long d\'un axe (x, y ou z).', d:'Une orbitale d est plus compliquée qu\'une orbitale p.' };
+  const fig = k => '<svg viewBox="0 0 64 64" width="56" height="56" fill="currentColor" aria-hidden="true">'+SHAPES[k][1]+'</svg>';
   const rnd = a => a[Math.floor(Math.random()*a.length)], sg = m => m>0 ? '+'+m : m<0 ? '−'+(-m) : '0', lOf = s => 'spdf'.indexOf(s[1]);
   const pl = (n,w) => n+' '+w+(n>1?'s':'');
-  let mode = 'cfg', easy = true, q = null, good = 0, total = 0;
+  let mode = 'step', easy = true, short = false, q = null, good = 0, total = 0; /* short : cases à partir du gaz noble */
   const pool = () => { const r = []; for(let z=1; z<=(easy?20:38); z++) if(z!==24 && z!==29) r.push(z); return r; };
   function pickZ(a){ let z, k = 0; do{ z = rnd(a); }while(q && q.z===z && k++<20); return z; }
   function pickOk(){
@@ -3453,14 +3465,21 @@ function casStart(root){
     if(kind==='m') return { n, l, m:sign()*(l+1+(Math.random()<.7?0:1)), why:'m' };
     return { n, l, m:Math.floor(Math.random()*(2*l+1))-l, why:'ok' };
   }
-  function next(){
-    const t = mode==='mix' ? rnd(['cfg','box','qn','ok','ion']) : mode;
+  function next(keep){ /* keep : garder le même élément (changement de mode) */
+    const t = mode==='step' ? 'cfg' : keep && mode==='mix' ? q.t : mode==='mix' ? rnd(['cfg','box','qn','ok','ion']) : mode;
     let nq = { t, done:false, tries:0, msg:'', ans:'' };
     if(t==='ok'){ let c, k = 0; do{ c = pickOk(); }while(q && q.t==='ok' && q.n===c.n && q.l===c.l && q.m===c.m && k++<20); Object.assign(nq, c); }
     else if(t==='ion'){ const a = IONS.filter(i=>!easy || i[0]<=20); let i, k = 0; do{ i = rnd(a); }while(q && q.z===i[0] && k++<20); nq.z = i[0]; nq.ch = i[1]; nq.e = i[0]-i[1]; }
-    else { nq.z = pickZ(pool()); nq.e = nq.z; }
-    if(t==='box'){ nq.subs = tail(nq.z); nq.v = nq.subs.map(s=>Array(2*lOf(s[0])+1).fill(0)); }
+    else { nq.z = keep && ['cfg','box','qn','shape'].includes(q.t) ? q.z : pickZ(pool()); nq.e = nq.z; }
+    if(t==='box'){ nq.subs = short ? tail(nq.z) : ptConfig(nq.z); nq.v = nq.subs.map(s=>Array(2*lOf(s[0])+1).fill(0)); }
     if(t==='qn') nq.p = {};
+    if(mode==='step') nq.step = 1;
+    q = nq; draw();
+  }
+  function nextStep(){
+    const st = q.step+1, z = q.z, nq = { t:STEPS[st-1][0], step:st, z, e:z, done:false, tries:0, msg:'', ans:'', p:{} };
+    if(st===2){ nq.subs = []; nq.v = []; }
+    if(st===3){ nq.ls = ['s','p','d'].filter(l=>ptConfig(z).some(o=>o[0][1]===l)); nq.ord = shuffle(['s','p','d']); }
     q = nq; draw();
   }
   /* sous-couches après le gaz noble précédent */
@@ -3486,9 +3505,20 @@ function casStart(root){
     for(const s of ORDER){ const w = (want.find(o=>o[0]===s)||[s,0])[1], g = r.m[s]||0; if(w!==g) return h+(sum===e && g<w ? 'La sous-couche '+s+' se remplit avant la suivante : complète-la d\'abord.' : 'Regarde la sous-couche '+s+'.'); }
     return '';
   }
+  function checkSubs(){ /* étape 2 : sous-couches choisies par la personne */
+    const want = ptConfig(q.z).map(o=>o[0]), has = q.subs.map(o=>o[0]);
+    if(!has.length) return 'Ajoute d\'abord tes sous-couches.';
+    const extra = has.find(s=>!want.includes(s)); if(extra) return 'La sous-couche '+extra+' est en trop : elle est vide dans cet élément. Enlève-la.';
+    if(has.length<want.length){ const k = want.length-has.length; return 'Il manque '+pl(k,'sous-couche')+'. Compare avec ta configuration.'; }
+    const i = want.findIndex((s,j)=>has[j]!==s); return i<0 ? '' : 'L\'ordre n\'est pas bon : '+want[i]+' se remplit avant '+has[i]+'. Déplace '+want[i]+' avec ←.';
+  }
+  function checkShape(){
+    if(q.ls.some(l=>!q.p[l])) return null; const bad = q.ls.find(l=>q.p[l]!==l); return bad ? SHINT[bad] : '';
+  }
   function checkBox(){
+    if(q.step){ const h = checkSubs(); if(h) return h; q.subs = ptConfig(q.z); }
     const cnt = a => a.reduce((s,x)=>s+(x===2?2:x?1:0),0), tot = q.subs.reduce((s,o)=>s+o[1],0), got = q.v.reduce((s,a)=>s+cnt(a),0);
-    if(got!==tot) return 'Tu as dessiné '+pl(got,'flèche')+', il en faut '+tot+(coreOf(q.z)?' ('+q.z+' − '+coreOf(q.z)+' déjà dans le gaz noble).':'.');
+    if(got!==tot) return 'Tu as dessiné '+pl(got,'flèche')+', il en faut '+tot+(!q.step && short && coreOf(q.z)?' ('+q.z+' − '+coreOf(q.z)+' déjà dans le gaz noble).':'.');
     for(let i=0;i<q.subs.length;i++){ const s = q.subs[i][0], k = q.subs[i][1], a = q.v[i], f = fill(lOf(s),k);
       if(cnt(a)!==k) return cnt(a)<k ? 'La sous-couche '+s+' doit être complète avant de passer à la suivante.' : 'Il y a trop de flèches dans '+s+'.';
       if(a.includes(0) && a.includes(2)) return 'Règle de Hund, sous-couche '+s+' : mets d\'abord une flèche dans chaque case, puis fais les paires.';
@@ -3507,8 +3537,9 @@ function casStart(root){
   function explain(){
     const z = q.z, last = z ? ptLast(z) : null;
     if(q.t==='cfg'){ const s = ptShort(z); return '<b>'+ptFmt(ptConfig(z))+'</b>'+(s?'<br>ou <b>'+s+'</b>':''); }
-    if(q.t==='box'){ const alone = q.subs.reduce((a,o)=>a+fill(lOf(o[0]),o[1]).filter(x=>x===1).length,0);
-      return '<div class="cq-r">'+q.subs.map(o=>boxes(o[0],o[1])).join('')+'</div>'+(alone?pl(alone,'électron')+' seul'+(alone>1?'s':'')+'.':'Aucun électron seul : tout est en paires.'); }
+    if(q.t==='shape') return q.ls.map(l=>'<div class="cq-f">'+fig(l)+'<span><b>'+l+' : '+SHAPES[l][0]+'</b><br>'+SHAPES[l][2]+'</span></div>').join('');
+    if(q.t==='box'){ const subs = q.step ? ptConfig(z) : q.subs, alone = subs.reduce((a,o)=>a+fill(lOf(o[0]),o[1]).filter(x=>x===1).length,0);
+      return '<div class="cq-r">'+(!q.step && short && coreOf(z)?'<b class="cq-core">['+PT[coreOf(z)-1].s+']</b>':'')+subs.map(o=>boxes(o[0],o[1])).join('')+'</div>'+(alone?pl(alone,'électron')+' seul'+(alone>1?'s':'')+'.':'Aucun électron seul : tout est en paires.'); }
     if(q.t==='qn') return 'Dernière sous-couche : <b>'+last.sub+'</b>. La dernière flèche posée est encadrée.<div class="cq-r">'+boxes(last.sub, ptConfig(z).slice(-1)[0][1], true)+'</div><b>n = '+last.n+', l = '+last.l+', m = '+sg(last.m)+', s = '+last.s+'</b>';
     if(q.t==='ion'){ const g = PT.findIndex((x,i)=>i+1===q.e), a = Math.abs(q.ch); return z+(q.ch>0?' − ':' + ')+a+' = '+q.e+' électrons, comme '+PT[g].n.toLowerCase().replace(/^/,'le ').replace(/^le (h|a)/,'l\'$1')+' (gaz noble).<br><b>'+ptFmt(ptConfig(q.e))+'</b> ou <b>['+PT[g].s+']</b>'; }
     if(q.why==='l') return '<b>Impossible.</b> Avec n = '+q.n+', l va de 0 à '+(q.n-1)+' : l = '+q.l+' n\'existe pas.';
@@ -3516,23 +3547,26 @@ function casStart(root){
     return '<b>Possible.</b> C\'est une case de la sous-couche '+q.n+'spdf'[q.l]+' : l va de 0 à '+(q.n-1)+' et m '+(q.l?'de −'+q.l+' à +'+q.l:'vaut 0')+'.';
   }
   const ionName = () => PT[q.z-1].s+(Math.abs(q.ch)>1?ptSup(Math.abs(q.ch)):'')+(q.ch>0?'⁺':'⁻');
+  const palette = () => '<p class="hint">Ta configuration : <b>'+ptFmt(ptConfig(q.z))+'</b></p>'+(q.done?'':'<p class="hint">Ajoute les sous-couches dans l\'ordre de remplissage :</p><div class="cq-pal">'+PAL.map(s=>'<button class="btn sm" data-c="add" data-x="'+s+'"'+(q.subs.some(o=>o[0]===s)?' disabled':'')+'>+ '+s+'</button>').join('')+'</div>');
   function body(){
     const el = q.z ? '<b>'+PT[q.z-1].n+' ('+PT[q.z-1].s+'), Z = '+q.z+'</b>' : '', off = q.done?' disabled':'';
     const inp = '<input class="txt" data-c="in" aria-label="Configuration électronique" placeholder="Ex. 1s2 2s2 2p4" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" value="'+esc(q.ans)+'"'+off+'><p class="hint">Écris les chiffres normalement : 2p4 pour 2p⁴. Tu peux commencer par le gaz noble : [He].</p>';
     if(q.t==='cfg') return '<p class="cq-q">Écris la configuration électronique.<br>'+el+'</p>'+inp;
     if(q.t==='ion') return '<p class="cq-q">Écris la configuration électronique de l\'ion.<br><b>'+ionName()+' ('+PT[q.z-1].n.toLowerCase()+', Z = '+q.z+')</b></p>'+inp;
-    if(q.t==='box') return '<p class="cq-q">Remplis les cases.<br>'+el+'</p><div class="cq-r">'+(coreOf(q.z)?'<b class="cq-core">['+PT[coreOf(q.z)-1].s+']</b>':'')+
-      q.subs.map((o,i)=>'<div class="cq-g"><div class="cq-bs">'+q.v[i].map((x,j)=>'<button class="cq-b" data-c="b" data-i="'+i+'" data-j="'+j+'" aria-label="Case '+(j+1)+' de '+o[0]+' : '+['vide','une flèche vers le haut','deux flèches opposées','une flèche vers le bas'][x]+'"'+off+'>'+ARW[x]+'</button>').join('')+'</div><b>'+o[0]+'</b></div>').join('')+
-      '</div><p class="hint">Touche une case : ↑, puis ↑↓, puis ↓, puis vide.</p>';
-    if(q.t==='qn') return '<p class="cq-q">Donne les 4 nombres quantiques du dernier électron placé.<br>'+el+'</p>'+
+    if(q.t==='box') return '<p class="cq-q">Remplis les cases.<br>'+el+'</p>'+(q.step?palette():'')+'<div class="cq-r">'+(!q.step && short && coreOf(q.z)?'<b class="cq-core">['+PT[coreOf(q.z)-1].s+']</b>':'')+
+      q.subs.map((o,i)=>'<div class="cq-g"><div class="cq-bs">'+q.v[i].map((x,j)=>'<button class="cq-b" data-c="b" data-i="'+i+'" data-j="'+j+'" aria-label="Case '+(j+1)+' de '+o[0]+' : '+['vide','une flèche vers le haut','deux flèches opposées','une flèche vers le bas'][x]+'"'+off+'>'+ARW[x]+'</button>').join('')+'</div>'+(q.step && !q.done?'<span class="cq-xs">'+(i?'<button class="cq-x" data-c="left" data-i="'+i+'" aria-label="Déplacer '+o[0]+' vers la gauche">←</button>':'')+'<b>'+o[0]+'</b><button class="cq-x" data-c="del" data-i="'+i+'" aria-label="Enlever '+o[0]+'">×</button></span>':'<b>'+o[0]+'</b>')+'</div>').join('')+
+      '</div><p class="hint">Touche une case : ↑, puis ↑↓, puis ↓, puis vide.</p>'+
+      (!q.step && coreOf(q.z)?'<p class="hint"><button class="btn sm" data-c="short" aria-pressed="'+short+'">Forme abrégée : partir de ['+PT[coreOf(q.z)-1].s+']</button></p>':'');
+    if(q.t==='shape') return '<p class="cq-q">Quelle est la forme des orbitales ?<br>'+el+'</p>'+q.ls.map(l=>'<div class="cq-l cq-fs"><p><b>Orbitales '+l+'</b> ('+ptConfig(q.z).map(o=>o[0]).filter(s=>s[1]===l).join(', ')+')</p>'+q.ord.map(k=>'<button class="btn" data-c="f" data-k="'+l+'" data-x="'+k+'" aria-label="'+SHAPES[k][0]+'" aria-pressed="'+(q.p[l]===k)+'"'+off+'>'+fig(k)+'</button>').join('')+'</div>').join('');
+    if(q.t==='qn') return '<p class="cq-q">Donne les 4 nombres quantiques du dernier électron placé.<br>'+el+'</p>'+(q.step?'<p class="hint">Ta configuration : <b>'+ptFmt(ptConfig(q.z))+'</b></p>':'')+
       [['n',[1,2,3,4,5]],['l',[0,1,2,3]],['m',[-3,-2,-1,0,1,2,3]],['s',['+1/2','−1/2']]].map(r=>'<div class="cq-l"><b>'+r[0]+'</b>'+r[1].map(x=>'<button class="btn sm" data-c="p" data-k="'+r[0]+'" data-x="'+x+'" aria-pressed="'+(q.p[r[0]]===x)+'"'+off+'>'+(r[0]==='m'?sg(x):x)+'</button>').join('')+'</div>').join('');
     return '<p class="cq-q">Cette combinaison est-elle possible ?<br><b>n = '+q.n+', l = '+q.l+', m = '+sg(q.m)+'</b></p><div class="opts">'+[['ok','Possible'],['l','Impossible : l ne va pas avec n'],['m','Impossible : m ne va pas avec l']].map(o=>'<button class="opt'+(q.done?(o[0]===q.why?' good':o[0]===q.ans?' bad':' dim'):'')+'" data-c="o" data-x="'+o[0]+'"'+off+'>'+o[1]+'</button>').join('')+'</div>';
   }
   function draw(){
     root.innerHTML = '<div class="row cq-m">'+MODES.map(m=>'<button class="btn sm" data-c="mode" data-x="'+m[0]+'" aria-pressed="'+(mode===m[0])+'">'+m[1]+'</button>').join('')+'</div>'+
       '<div class="row cq-m"><button class="btn sm" data-c="lv" data-x="1" aria-pressed="'+easy+'">Facile : Z de 1 à 20</button><button class="btn sm" data-c="lv" data-x="0" aria-pressed="'+!easy+'">Complet : Z de 1 à 38</button></div>'+
-      '<section class="st-box">'+body()+'<div aria-live="polite">'+(q.msg||'')+'</div><div class="row">'+
-      (q.done ? '<button class="btn primary" data-c="next">Exercice suivant</button>' : (q.t==='ok' ? '' : '<button class="btn primary" data-c="ok">Vérifier</button><button class="btn" data-c="see">Voir la réponse</button>'))+'</div>'+
+      '<section class="st-box">'+(q.step?'<p class="cq-st">Étape '+q.step+' sur '+STEPS.length+' : '+STEPS[q.step-1][1]+'</p>':'')+body()+'<div aria-live="polite">'+(q.msg||'')+'</div><div class="row">'+
+      (q.done ? (q.step && q.step<STEPS.length ? '<button class="btn primary" data-c="step">Étape suivante</button>' : '<button class="btn primary" data-c="next">'+(q.step?'Nouvel élément':'Exercice suivant')+'</button>') : (q.t==='ok' ? '' : '<button class="btn primary" data-c="ok">Vérifier</button><button class="btn" data-c="see">Voir la réponse</button>'))+'</div>'+
       (total?'<p class="hint" style="text-align:center">Juste du premier coup : '+good+' sur '+total+'</p>':'')+'</section>'+
       '<details class="st-box"><summary>Les règles à connaître</summary><ul><li><b>Ordre de remplissage :</b> 1s 2s 2p 3s 3p 4s 3d 4p 5s.</li><li><b>Cases :</b> s = 1, p = 3, d = 5, f = 7. Au maximum 2 électrons par case.</li><li><b>Pauli :</b> dans une case, les 2 flèches sont opposées.</li><li><b>Hund :</b> d\'abord une flèche ↑ dans chaque case, de gauche à droite, puis les ↓.</li><li><b>n</b> = la couche. <b>l</b> va de 0 à n − 1 (s = 0, p = 1, d = 2, f = 3). <b>m</b> va de −l à +l. <b>s</b> = +1/2 pour ↑, −1/2 pour ↓.</li><li><b>Ions :</b> un + = un électron en moins ; un − = un électron en plus.</li></ul></details>';
   }
@@ -3540,14 +3574,18 @@ function casStart(root){
     q.msg = '<div class="fb '+(ok?'ok':'ko')+'"><strong>'+(ok?'Juste !':q.seen?'La réponse':'Pas tout à fait')+'</strong>'+explain()+'</div>'; draw(); }
   function verify(){
     const inp = root.querySelector('[data-c="in"]'); if(inp){ q.ans = inp.value.trim(); if(!q.ans){ inp.focus(); return; } }
-    const h = q.t==='box' ? checkBox() : q.t==='qn' ? checkQn() : checkCfg(q.ans, q.e);
-    if(h===null){ q.msg = '<div class="fb ko">Choisis une valeur pour n, l, m et s.</div>'; draw(); return; }
+    const h = q.t==='box' ? checkBox() : q.t==='shape' ? checkShape() : q.t==='qn' ? checkQn() : checkCfg(q.ans, q.e);
+    if(h===null){ q.msg = '<div class="fb ko">'+(q.t==='shape'?'Choisis une forme pour chaque ligne.':'Choisis une valeur pour n, l, m et s.')+'</div>'; draw(); return; }
     if(!h) return finish(true);
     if(!(inp && h.indexOf('Je n\'arrive pas')===0)) q.tries++; q.msg = '<div class="fb ko"><strong>Pas encore</strong>'+esc(h)+'</div>'; draw();
   }
   root.addEventListener('click', ev=>{
     const b = ev.target.closest('[data-c]'); if(!b || b.disabled) return; const c = b.dataset.c, x = b.dataset.x, inp = root.querySelector('input[data-c="in"]'); if(inp) q.ans = inp.value;
-    if(c==='mode'){ mode = x; next(); } else if(c==='lv'){ easy = x==='1'; next(); } else if(c==='next') next(); else if(c==='ok') verify();
+    if(c==='mode'){ const same = x!==mode && x!=='mix'; mode = x; next(same); } else if(c==='short'){ short = !short; next(true); } else if(c==='lv'){ easy = x==='1'; next(); } else if(c==='next') next(); else if(c==='step') nextStep(); else if(c==='ok') verify();
+    else if(c==='add'){ q.subs.push([x,0]); q.v.push(Array(2*lOf(x)+1).fill(0)); q.msg = ''; draw(); }
+    else if(c==='del'){ q.subs.splice(+b.dataset.i,1); q.v.splice(+b.dataset.i,1); q.msg = ''; draw(); }
+    else if(c==='left'){ const i = +b.dataset.i; [q.subs,q.v].forEach(a=>{ [a[i-1],a[i]] = [a[i],a[i-1]]; }); q.msg = ''; draw(); }
+    else if(c==='f'){ q.p[b.dataset.k] = x; q.msg = ''; draw(); }
     else if(c==='see'){ q.seen = true; finish(false); }
     else if(c==='b'){ const a = q.v[+b.dataset.i], j = +b.dataset.j; a[j] = (a[j]+1)%4; q.msg = ''; draw(); const f = root.querySelector('[data-i="'+b.dataset.i+'"][data-j="'+j+'"]'); if(f) f.focus({preventScroll:true}); }
     else if(c==='p'){ q.p[b.dataset.k] = b.dataset.k==='s' ? x : +x; q.msg = ''; draw(); }
