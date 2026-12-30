@@ -26,7 +26,7 @@ Ce dossier est copié dans un dépôt GitHub public : aucune information personn
 | schema | `image`, `labels` : label, x, y (0 à 1), note, color, more, poly, y2 (zone) | 60 légendes, note 300 caractères |
 | mindmap | `root` | 500 nœuds |
 | synthese | `sections` | 40 sections |
-| anim | `html` (page complète), `order` | 300 000 caractères |
+| anim | `html` (page complète), `order`, `explain` | 300 000 caractères, explications 3000 |
 | notes | `pages` (images), `ink`, `imgs`, `recs`, `imp`, `tpl` | 300 pages |
 
 - **Piège :** la bibliothèque n'affiche pas le type `synthese`. Ce que l'appli appelle « Synthèse » à l'écran est du type `notes` (pages en image, venant d'un PDF). `kind:'cours'` le range dans « Prendre des notes ».
@@ -61,7 +61,8 @@ Ce dossier est copié dans un dépôt GitHub public : aucune information personn
 - Import habituel : `{"type":"anim","title":"…","course":"Physique","chap":"…","order":1,"html":"<!DOCTYPE html>…"}`, seul ou dans une liste `[…]`. `order` = place dans le chapitre.
 - La page doit être autonome : style et code à l'intérieur, aucune adresse internet (bloquée), pas de `localStorage` ni d'accès à l'appli (cadre isolé, `animDoc`). Fond clair, pas de hauteur en `vh`.
 - La hauteur s'adapte seule. Un dessin SVG trop réduit sur téléphone passe en largeur 704 px avec défilement de côté.
-- Pas de modification dans l'appli : pour corriger, supprimer puis réimporter.
+- `explain` (3.27.0) : texte affiché sous l'animation, à mettre à chaque fois. Une ligne = un paragraphe, `## ` = petit titre, `- ` = puce, `**gras**`, pas de HTML.
+- Pour corriger : réimporter le même titre met à jour la page et les explications, sans doublon (animations seulement).
 
 ## Schémas : placement des flèches
 - Point = bout de la flèche. Le poser sur la structure, jamais sur l'ancien emplacement du nom.

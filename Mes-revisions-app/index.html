@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="app-version" content="3.26.0">
+<meta name="app-version" content="3.27.0">
 <title>Mes révisions</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icon-192.png">
@@ -472,6 +472,7 @@ textarea.txt.outline{min-height:320px;line-height:1.6}
 .an-b{display:flex;align-items:center;gap:12px;min-height:56px;padding:10px 14px;border:1.5px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);font:500 15.5px/1.35 var(--font);text-align:left;cursor:pointer}.an-b:hover{border-color:var(--accent)}.an-b svg{width:24px;height:24px;flex:none;color:var(--accent)}
 .an-f{margin:12px 0;border:1.5px solid var(--line);border-radius:12px;background:#fff;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch}
 .an-f iframe{display:block;width:100%;height:420px;border:0;background:#fff;color-scheme:light}.an-f.big iframe{width:704px}
+.an-x h2{font-size:19px;margin:0 0 4px}.an-x h3{font-size:16px;margin:14px 0 4px}.an-x p{margin:4px 0 8px}.an-x ul{margin:4px 0 8px;padding-left:22px}.an-x li{margin:5px 0}.an-x{line-height:1.55}
 .an-z{margin-top:12px;align-items:center;justify-content:flex-start}.an-z[hidden]{display:none}.an-n{justify-content:space-between}
 /* ---- v3.24.0 : cases quantiques ---- */
 #casBox .btn[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft)}
@@ -997,7 +998,7 @@ svg.pen{display:block}
 'use strict';
 
 /* ---------- Utilitaires ---------- */
-const APP_VERSION = '3.26.0';
+const APP_VERSION = '3.27.0';
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1529,6 +1530,7 @@ function normAnim(o, course){
   if(!title) throw new Error('Animation : il manque le titre ("title").');
   if(html.length > 300000) throw new Error('Animation « '+title+' » trop lourde (300 000 caractères maximum).');
   const payload = { html }; if(o.order !== undefined && isFinite(n)) payload.order = n;
+  const ex = String(o.explain || o.explication || '').trim(); if(ex.length > 3000) throw new Error('Animation « '+title+' » : explications trop longues (3000 caractères maximum).'); if(ex) payload.explain = ex;
   return { type:'anim', title, course: clip(course||o.course||o.cours||'',80), payload, meta:{count:1} };
 }
 function normalizeItem(o, course){
@@ -1611,7 +1613,7 @@ async function exportItem(it){
     if(Object.keys(inks).length) out.inks = inks; if(Object.keys(imgs).length) out.imgs = imgs;
     return out;
   }
-  if(it.type==='anim') return Object.assign(base, { html: it.payload.html }, it.payload.order !== undefined ? { order: it.payload.order } : {});
+  if(it.type==='anim') return Object.assign(base, { html: it.payload.html }, it.payload.order !== undefined ? { order: it.payload.order } : {}, it.payload.explain ? { explain: it.payload.explain } : {});
   return Object.assign(base, { root: it.payload.root });
 }
 function slug(s){ return String(s||'export').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,60) || 'export'; }
@@ -1870,6 +1872,7 @@ function itemSearchText(it){
   if(it.type==='schema') return it.payload.labels.map(l=>l.label+' '+(l.note||'')).join(' ');
   if(it.type==='flashcards') return it.payload.cards.map(x=>(x.front||'')+' '+(x.back||'')+' '+(x.note||'')).join(' ');
   if(it.type==='synthese') return it.payload.sections.map(s=>s.title+' '+s.items.map(x=>(x.label||'')+' '+(x.text||'')).join(' ')).join(' ');
+  if(it.type==='anim') return it.payload.explain || '';
   if(it.type==='mindmap'){ const out = []; (function walk(n){ out.push(n.label); if(n.note) out.push(n.note); (n.children||[]).forEach(walk); })(it.payload.root); return out.join(' '); }
   return '';
 }
@@ -2033,6 +2036,13 @@ function openDups(){
       catch(e){ modalError('Suppression impossible pour le moment.'); }
     });
 }
+/* Réimporter une animation du même nom la met à jour (page et explications) ; son dossier et son chapitre ne changent pas. */
+async function animUpdate(old, it){
+  if(it.type !== 'anim') return false;
+  const p = Object.assign({}, old.payload, it.payload);
+  if(['html','order','explain'].every(k=>p[k] === old.payload[k])) return false;
+  await updateItem(old.id, x=>{ x.payload = p; return x; }); return true;
+}
 async function submitAdd(){
   if(state.modalTab==='generate') return generate();
   const raw = $('#pasteInput').value, course = $('#fCourse').value.trim();
@@ -2042,11 +2052,11 @@ async function submitAdd(){
   catch(err){ modalError(err.message); return; }
   if(!list.length){ modalError('Rien à ajouter.'); return; }
   const btn = $('#submitBtn'); btn.disabled = true;
-  let added = 0, skipped = 0;
-  try{ for(const it of list){ if(findDuplicate(it)){ skipped++; continue; } await addNewItem(it); added++; } }
+  let added = 0, skipped = 0, upd = 0;
+  try{ for(const it of list){ const dup = findDuplicate(it); if(dup){ if(await animUpdate(dup, it)) upd++; else skipped++; continue; } await addNewItem(it); added++; } }
   catch(err){ btn.disabled = false; modalError('Enregistrement impossible : ' + ((err && (err.message||err.code)) || 'erreur inconnue')); return; }
   closeModal();
-  toast((added ? plural(added,'élément')+' ajouté'+(added>1?'s':'') : 'Rien d\'ajouté') + (skipped ? ' · ' + skipped + ' déjà présent' + (skipped>1?'s':'') + ' (ignoré' + (skipped>1?'s':'') + ', même nom)' : ''));
+  toast((added ? plural(added,'élément')+' ajouté'+(added>1?'s':'') : 'Rien d\'ajouté') + (upd ? ' · ' + upd + ' mis à jour' : '') + (skipped ? ' · ' + skipped + ' déjà présent' + (skipped>1?'s':'') + ' (ignoré' + (skipped>1?'s':'') + ', même nom)' : ''));
 }
 
 /* Dossiers */
@@ -2432,16 +2442,16 @@ async function importFiles(fileList, course){
   for(const f of files){
     try{
       const items = extractItems(await readFileText(f)).map(o=>normalizeItem(o, course));
-      let n = 0, skipped = 0;
-      for(const it of items){ if(findDuplicate(it)){ skipped++; continue; } await addNewItem(it); n++; }
-      added += n; report.push({ name:f.name, ok:true, n, skipped });
+      let n = 0, skipped = 0, upd = 0;
+      for(const it of items){ const dup = findDuplicate(it); if(dup){ if(await animUpdate(dup, it)) upd++; else skipped++; continue; } await addNewItem(it); n++; }
+      added += n; report.push({ name:f.name, ok:true, n, skipped, upd });
     }catch(err){ report.push({ name:f.name, ok:false, msg:(err && err.message) || 'Erreur inconnue' }); }
   }
   const okN = report.filter(r=>r.ok).length;
   openModal('Import terminé',
     '<p class="hint"><b>' + plural(added,'élément') + '</b> ajouté' + (added>1?'s':'') + ' depuis ' + plural(okN,'fichier') + ' sur ' + files.length + '. Un élément qui porte le même nom qu\'un élément déjà présent est ignoré (pas de doublon).</p>' +
     '<div class="imp">' + report.map(r=> r.ok
-      ? '<div class="imp-row ok"><b>' + esc(r.name) + '</b> — ' + plural(r.n,'élément') + ' ajouté' + (r.n>1?'s':'') + (r.skipped ? ' · ' + r.skipped + ' déjà présent' + (r.skipped>1?'s':'') : '') + '</div>'
+      ? '<div class="imp-row ok"><b>' + esc(r.name) + '</b> — ' + plural(r.n,'élément') + ' ajouté' + (r.n>1?'s':'') + (r.upd ? ' · ' + plural(r.upd,'animation') + ' mise' + (r.upd>1?'s':'') + ' à jour' : '') + (r.skipped ? ' · ' + r.skipped + ' déjà présent' + (r.skipped>1?'s':'') : '') + '</div>'
       : '<div class="imp-row ko"><b>' + esc(r.name) + '</b> — non importé : ' + esc(r.msg) + '</div>').join('') + '</div>',
     'Fermer', closeModal);
 }
@@ -3483,6 +3493,15 @@ function animDoc(html){
   const js = '<script>(function(){var f=function(){var b=document.body,s=false;[].forEach.call(document.querySelectorAll("svg[viewBox]"),function(x){var w=x.getBoundingClientRect().width;if(w&&x.viewBox.baseVal.width>w*1.4&&w>150)s=true});parent.postMessage({mrAnim:Math.ceil(b.getBoundingClientRect().bottom+window.pageYOffset+(parseFloat(getComputedStyle(b).marginBottom)||0)),small:s},"*")};addEventListener("load",f);new ResizeObserver(f).observe(document.body)})()<\/script>';
   return (/<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, m=>m+csp) : '<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">'+csp+'</head><body>'+html) + js;
 }
+/* Texte simple : « ## » petit titre, « - » puce, **gras**. Tout est échappé. */
+function animExplain(t){
+  const fmt = s => esc(s).replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>'); let h = '', ul = false;
+  String(t).split('\n').forEach(l=>{ l = l.trim(); const li = /^[-•]\s+/.test(l);
+    if(ul && !li){ h += '</ul>'; ul = false; } if(!l) return;
+    if(li){ if(!ul){ h += '<ul>'; ul = true; } h += '<li>'+fmt(l.replace(/^[-•]\s+/, ''))+'</li>'; }
+    else if(/^#+\s/.test(l)) h += '<h3>'+fmt(l.replace(/^#+\s+/, ''))+'</h3>'; else h += '<p>'+fmt(l)+'</p>'; });
+  return h + (ul ? '</ul>' : '');
+}
 function renderAnim(){
   const it = state.anim && state.items.find(i=>i.id===state.anim.id); if(!it){ openAnims(); return; }
   if($('#animFrame') && $('#animFrame').dataset.id === it.id) return;
@@ -3491,6 +3510,7 @@ function renderAnim(){
     '<h2 class="view-title">'+esc(it.title)+'</h2><p class="meta">'+esc([it.chap, (k+1)+' sur '+L.length].filter(Boolean).join(' · '))+'</p>'+
     '<div class="row an-z" id="animZ" hidden><button class="btn sm" data-act="anim-big"></button><span class="hint" id="animTip"></span></div>'+
     '<div class="an-f" id="animBox"><iframe id="animFrame" data-id="'+esc(it.id)+'" title="'+esc(it.title)+'" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe></div>'+
+    (it.payload.explain ? '<section class="st-box an-x"><h2>Explications</h2>'+animExplain(it.payload.explain)+'</section>' : '')+
     '<div class="row an-n">'+nav(L[k-1],'Précédente')+nav(L[k+1],'Suivante')+'</div></main>';
   $('#animFrame').srcdoc = animDoc(it.payload.html);
 }
