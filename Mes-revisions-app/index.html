@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="app-version" content="3.27.1">
+<meta name="app-version" content="3.28.0">
 <title>Mes révisions</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icon-192.png">
@@ -434,6 +434,18 @@ textarea.txt.outline{min-height:320px;line-height:1.6}
 .pt-row span{color:var(--muted)}
 .pt-row b{text-align:right;font-weight:600}
 .pt-row small{font-weight:400;color:var(--muted)}
+.qpt{max-width:940px}
+.qpt .pt-grid{grid-template-rows:repeat(8,auto) 10px repeat(2,auto)}
+.qpt-g{align-self:end;text-align:center;font-size:12px;font-weight:700;color:var(--muted);padding-bottom:2px}
+.qpt .pt-cell{position:relative}
+.qpt .st-l,.qpt .st-b,.qpt .st-r{z-index:1}
+.qpt .st-l::before,.qpt .st-r::before{content:"";position:absolute;top:-5.5px;bottom:-5.5px;width:5px;background:var(--ink);pointer-events:none}
+.qpt .st-l::before{left:-5.5px}
+.qpt .st-r::before{right:-5.5px}
+.qpt .st-b::after{content:"";position:absolute;left:-5.5px;right:-5.5px;bottom:-5.5px;height:5px;background:var(--ink);pointer-events:none}
+.qpt-k{align-self:center;font-size:15px;font-weight:700;color:var(--ink);white-space:nowrap}
+.qpt-info{margin:0 0 4px;min-height:1.5em;font-weight:600}
+.qpt-bar{margin:0 0 12px;justify-content:flex-start}
 .pt-hidden{font-style:normal;letter-spacing:3px;color:var(--muted)}
 @media (prefers-color-scheme:dark){
   :root:not([data-theme="light"]) .pt-cell,:root:not([data-theme="light"]) .pt-big{background:hsl(var(--h) 32% 27%);border-color:hsl(var(--h) 34% 46%);color:#eaf1ea}
@@ -1003,7 +1015,7 @@ svg.pen{display:block}
 'use strict';
 
 /* ---------- Utilitaires ---------- */
-const APP_VERSION = '3.27.1';
+const APP_VERSION = '3.28.0';
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -2574,7 +2586,7 @@ const PT_ORDER = [['1s',2],['2s',2],['2p',6],['3s',2],['3p',6],['4s',2],['3d',10
 const PT_EXC = { 24:{'4s':1,'3d':5}, 29:{'4s':1,'3d':10}, 41:{'5s':1,'4d':4}, 42:{'5s':1,'4d':5}, 44:{'5s':1,'4d':7}, 45:{'5s':1,'4d':8}, 46:{'5s':0,'4d':10}, 47:{'5s':1,'4d':10},
   57:{'4f':0,'5d':1}, 58:{'4f':1,'5d':1}, 64:{'4f':7,'5d':1}, 78:{'6s':1,'5d':9}, 79:{'6s':1,'5d':10}, 89:{'5f':0,'6d':1}, 90:{'5f':0,'6d':2}, 91:{'5f':2,'6d':1}, 92:{'5f':3,'6d':1}, 93:{'5f':4,'6d':1}, 96:{'5f':7,'6d':1}, 103:{'6d':0,'7p':1} };
 const PT_EN = { 9:4.0, 8:3.5, 17:3.15, 7:3.05, 35:2.85, 6:2.6, 1:2.2, 26:1.8, 20:1.0, 11:0.9, 87:0.7 };
-const PT_METALLOID = [5,14,32,33,51,52], PT_NONMETAL = [1,6,7,8,9,15,16,17,34,35,53];
+const PT_METALLOID = [5,14,32,33,51,52,85], PT_NONMETAL = [1,6,7,8,9,15,16,17,34,35,53];
 function ptPos(z){
   if(z===1) return {r:1,c:1}; if(z===2) return {r:1,c:18};
   if(z<=4) return {r:2,c:z-2}; if(z<=10) return {r:2,c:z+8};
@@ -7165,8 +7177,35 @@ async function saveQuizNote(){
   if(!z.item.virtual){ const fresh = state.items.find(i=>i.id===z.item.id); if(fresh) z.item = fresh; }
   z.noteOpen = false; toast(text ? 'Note enregistrée.' : 'Note supprimée.'); renderQuiz();
 }
+/* v3.28.0 : tableau périodique pendant une question de chimie, avec l'escalier métaux / non-métaux (tracé de la dia 71). Il ne donne ni valence, ni ion, ni configuration, ni électronégativité : ce sont des réponses de quiz. */
+const QPT_STAIR = { 1:' st-r st-b', 5:' st-l st-b', 14:' st-l st-b', 33:' st-l st-b', 52:' st-l st-b', 85:' st-l' };
+function quizIsChem(q){
+  const sid = q && (q._card ? q._card.id : q._sch ? q._sch.id : q._s), src = sid ? state.items.find(i=>i.id===sid) : null, c = src ? src.course : state.quiz && state.quiz.item.course;
+  return /(^|[^\p{L}])chimie/iu.test(c || '');
+}
+function quizPtOpen(){
+  const group = (c,r,t) => '<span class="qpt-g" style="grid-row:'+r+';grid-column:'+c+'">'+t+'</span>';
+  let cells = group(1,1,'IA')+group(2,2,'IIA')+group(13,2,'IIIA')+group(14,2,'IVA')+group(15,2,'VA')+group(16,2,'VIA')+group(17,2,'VIIA')+group(18,1,'VIIIA')+
+    '<span class="qpt-k" style="grid-row:4;grid-column:3/8">Métaux (sauf H)</span><span class="qpt-k" style="grid-row:4;grid-column:9/13;text-align:right">← Métaux</span><span class="qpt-k" style="grid-row:1;grid-column:13/18;text-align:center">Non-métaux</span>';
+  for(let n = 1; n <= 118; n++){
+    const q = ptPos(n);
+    cells += '<button class="pt-cell'+(QPT_STAIR[n] || '')+'" data-act="quiz-pt-pick" data-z="'+n+'" style="grid-row:'+(q.r+1)+';grid-column:'+q.c+';--h:'+PT_HUE[ptFamily(n)]+'" aria-label="'+esc(PT[n-1].n)+', numéro atomique '+n+'"><small>'+n+'</small><b>'+esc(PT[n-1].s)+'</b></button>';
+  }
+  $('#modalRoot').innerHTML = '<div class="overlay"><div class="modal qpt" id="qpt" role="dialog" aria-modal="true" aria-label="Tableau périodique"><div class="modal-head"><h2>Tableau périodique</h2><button class="icon-btn" data-act="quiz-pt-close" aria-label="Fermer">'+ICON.close+'</button></div>'+
+    '<p class="qpt-info" id="qptInfo" role="status">Touche un élément pour voir son nom.</p><div class="pt-wrap"><div class="pt-grid">'+cells+'</div></div>'+
+    '<p class="hint">Trait épais : métaux à gauche, non-métaux à droite. L\'hydrogène (H) est à gauche, mais c\'est un non-métal. B, Si, Ge, As, Sb, Te et At, le long du trait, sont des métalloïdes (entre les deux).</p>'+
+    '<div class="actions"><button class="btn primary" data-act="quiz-pt-close">Revenir à la question</button></div></div></div>';
+  const b = $('#qpt .icon-btn'); if(b) b.focus({preventScroll:true});
+}
+function quizPtPick(n){
+  const f = ptFamily(n), box = $('#qptInfo'); if(!box) return;
+  document.querySelectorAll('#qpt .pt-cell').forEach(c=>c.classList.toggle('sel', Number(c.dataset.z)===n));
+  box.textContent = PT[n-1].n+' ('+PT[n-1].s+') · Z = '+n+' · '+(f==='Ln' ? 'lanthanides' : f==='An' ? 'actinides' : 'famille '+f)+(n<=112 ? ' · '+ptKind(n) : '');
+}
+function quizPtClose(){ closeModal(); const b = $('[data-act="quiz-pt"]'); if(b) b.focus({preventScroll:true}); }
 function renderQuiz(){
   const z = state.quiz, it = z.item, all = it.payload.questions;
+  if(z.phase!=='play' && $('#qpt')) closeModal();
   let html = viewHeader(it, z.phase==='start') + '<main class="quiz">';
   if(z.phase==='start'){
     const st = it.stats || {}, wrong = it.virtual ? [] : wrongQuestions(it);
@@ -7196,7 +7235,7 @@ function renderQuiz(){
   }else if(z.phase==='play'){
     const q = z.qs[z.pos], total = z.qs.length, done = z.pos + (z.picked!==null ? 1 : 0), last = z.pos===total-1;
     html += '<div class="progress" aria-hidden="true"><div style="width:'+(done/total*100)+'%"></div></div>'+
-    '<p class="qcount">Question '+(z.pos+1)+' sur '+total+(q._reverse?' · inversée':'')+(q.star?' · ⭐ prioritaire':'')+(it.notebook && !z.exam ? ' · carnet '+(z.picked!==null && z.nb && !z.nb.after ? NB_GOAL : nbC(nbEntry(q)))+'/'+NB_GOAL : '')+(z.exam?' · <b class="clock" id="examClock"></b>':'')+'</p>'+(q._sch ? '<div class="sch-im">'+imgHTML(q.image, q.imageMark)+'</div>' : imgHTML(q.image, q.imageMark))+'<h2 class="qtext">'+esc(q.question)+'</h2><div class="opts">'+
+    '<p class="qcount">Question '+(z.pos+1)+' sur '+total+(q._reverse?' · inversée':'')+(q.star?' · ⭐ prioritaire':'')+(it.notebook && !z.exam ? ' · carnet '+(z.picked!==null && z.nb && !z.nb.after ? NB_GOAL : nbC(nbEntry(q)))+'/'+NB_GOAL : '')+(z.exam?' · <b class="clock" id="examClock"></b>':'')+'</p>'+(quizIsChem(q) ? '<div class="row qpt-bar"><button class="btn sm" data-act="quiz-pt">Tableau périodique</button></div>' : '')+(q._sch ? '<div class="sch-im">'+imgHTML(q.image, q.imageMark)+'</div>' : imgHTML(q.image, q.imageMark))+'<h2 class="qtext">'+esc(q.question)+'</h2><div class="opts">'+
     q.options.map((o,i)=>{
       let cls='opt'; if(z.picked!==null){ if(z.exam) cls += i===z.picked?' sel' : ' dim'; else cls += i===q.answer?' good' : i===z.picked?' bad' : ' dim'; }
       return '<button class="'+cls+'" data-act="pick" data-i="'+i+'"'+(z.picked!==null?' disabled':'')+'><span class="key">'+'ABCDEF'[i]+'</span><span>'+esc(o)+'</span></button>';
@@ -8061,6 +8100,9 @@ document.addEventListener('click', async e=>{
     case 'pt-reveal': if(state.pt){ state.pt.reveal = true; renderPTable(); } break;
     case 'syn-pdf': window.print(); break;
     case 'back': goLibrary(); break;
+    case 'quiz-pt': quizPtOpen(); break;
+    case 'quiz-pt-pick': quizPtPick(Number(el.dataset.z)); break;
+    case 'quiz-pt-close': quizPtClose(); break;
     case 'quiz-start': { readQuizOptions(); beginQuiz(quizPool(), true); break; }
     case 'nb-due': { readQuizOptions(); let L = nbList().filter(x=>x.due).map(x=>x.q); if(state.quiz.starOnly){ const st = L.filter(q=>q.star); if(st.length) L = st; } beginQuiz(L, false); break; }
     case 'nb-all': { readQuizOptions(); let L = nbList().map(x=>x.q); if(state.quiz.starOnly){ const st = L.filter(q=>q.star); if(st.length) L = st; } beginQuiz(L, false); break; }
@@ -8161,6 +8203,7 @@ document.addEventListener('paste', e=>{
 });
 document.addEventListener('keydown', e=>{
   if(e.key==='Escape' && state.schema && state.schema.full){ schLegendCloseFull(); return; }
+  if($('#qpt')){ if(e.key==='Escape') quizPtClose(); return; }
   if(e.key==='Escape' && $('#modalRoot').firstChild){ closeModal(); return; }
   if(e.key==='Enter' && state.view==='schema' && !e.isComposing){ schEnter(e); if(e.defaultPrevented) return; }
   if(e.key==='Enter' && e.target && e.target.id){

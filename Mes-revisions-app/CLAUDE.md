@@ -64,6 +64,9 @@ Ce dossier est copié dans un dépôt GitHub public : aucune information personn
 - `explain` (3.27.0) : texte affiché sous l'animation, à mettre à chaque fois. Une ligne = un paragraphe, `## ` = petit titre, `- ` = puce, `**gras**`, pas de HTML.
 - Pour corriger : réimporter le même titre met à jour la page et les explications, sans doublon (animations seulement).
 
+## Tableau périodique dans un quiz (3.28.0)
+- Bouton au-dessus de la question (`quiz-pt`, `quizPtOpen`) si le dossier de la question contient « Chimie » (`quizIsChem`), aussi en examen blanc. Fenêtre dans `#modalRoot` : la question n'est pas redessinée. Escalier métaux / non-métaux voulu (`QPT_STAIR`, tracé de la dia 71 de chimie). Ne jamais y montrer valence, ion, configuration ni électronégativité. Clavier du quiz bloqué tant qu'elle est ouverte.
+
 ## Impression (3.27.1)
 - Pages d'une synthèse : 245 mm de haut au maximum (160 en paysage), pour ne jamais déborder sur une 2e feuille. Fond blanc et encre foncée forcés pour toute impression, même en thème sombre.
 
